@@ -1,0 +1,210 @@
+export class MatchSoundEngine {
+  private ctx: AudioContext | null = null;
+  private crowdGain: GainNode | null = null;
+  private crowdFilter: BiquadFilterNode | null = null;
+  private masterVolume = 0.65;
+  private isCrowdRunning = false;
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  public setVolume(vol: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (this.crowdGain && this.ctx) {
+      this.crowdGain.gain.setTargetAtTime(0.08 * this.masterVolume, this.ctx.currentTime, 0.2);
+    }
+  }
+
+  public startCrowdAmbience(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.isCrowdRunning) return;
+    this.isCrowdRunning = true;
+
+    // Synthesize warm pink-noise stadium crowd murmur
+    const bufferSize = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const output = buffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+      b6 = white * 0.115926;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    this.crowdFilter = ctx.createBiquadFilter();
+    this.crowdFilter.type = 'bandpass';
+    this.crowdFilter.frequency.value = 520;
+    this.crowdFilter.Q.value = 0.7;
+
+    this.crowdGain = ctx.createGain();
+    this.crowdGain.gain.value = 0.08 * this.masterVolume;
+
+    noise.connect(this.crowdFilter);
+    this.crowdFilter.connect(this.crowdGain);
+    this.crowdGain.connect(ctx.destination);
+    noise.start();
+  }
+
+  public updateCrowdExcitement(dangerZeroToOne: number): void {
+    if (!this.ctx || !this.crowdGain || !this.crowdFilter) return;
+    const targetGain = (0.07 + dangerZeroToOne * 0.16) * this.masterVolume;
+    const targetFreq = 480 + dangerZeroToOne * 550;
+    this.crowdGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.35);
+    this.crowdFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.35);
+  }
+
+  public triggerGoalRoar(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.crowdGain || !this.crowdFilter) return;
+    const now = ctx.currentTime;
+    this.crowdGain.gain.cancelScheduledValues(now);
+    this.crowdGain.gain.setTargetAtTime(0.45 * this.masterVolume, now, 0.08);
+    this.crowdGain.gain.setTargetAtTime(0.09 * this.masterVolume, now + 3.2, 1.2);
+    this.crowdFilter.frequency.setTargetAtTime(1150, now, 0.1);
+    this.crowdFilter.frequency.setTargetAtTime(520, now + 3.2, 1.2);
+  }
+
+  public triggerCrowdReaction(kind: 'wave' | 'shot' | 'applause' | 'gasp'): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.crowdGain || !this.crowdFilter) return;
+    const now = ctx.currentTime;
+    this.crowdGain.gain.cancelScheduledValues(now);
+    this.crowdFilter.frequency.cancelScheduledValues(now);
+
+    if (kind === 'wave') {
+      this.crowdGain.gain.setTargetAtTime(0.24 * this.masterVolume, now, 0.45);
+      this.crowdGain.gain.setTargetAtTime(0.085 * this.masterVolume, now + 3.4, 1.1);
+      this.crowdFilter.frequency.setTargetAtTime(790, now, 0.45);
+      this.crowdFilter.frequency.setTargetAtTime(520, now + 3.4, 1.1);
+    } else if (kind === 'shot' || kind === 'gasp') {
+      this.crowdGain.gain.setTargetAtTime(0.30 * this.masterVolume, now, 0.06);
+      this.crowdGain.gain.setTargetAtTime(0.09 * this.masterVolume, now + 1.4, 0.75);
+      this.crowdFilter.frequency.setTargetAtTime(980, now, 0.07);
+      this.crowdFilter.frequency.setTargetAtTime(520, now + 1.4, 0.75);
+    } else {
+      this.crowdGain.gain.setTargetAtTime(0.19 * this.masterVolume, now, 0.14);
+      this.crowdGain.gain.setTargetAtTime(0.085 * this.masterVolume, now + 1.5, 0.8);
+      this.crowdFilter.frequency.setTargetAtTime(880, now, 0.15);
+      this.crowdFilter.frequency.setTargetAtTime(520, now + 1.5, 0.8);
+    }
+  }
+
+  public playKick(powerZeroToOne: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const startFreq = 125 + powerZeroToOne * 65;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.09);
+
+    gain.gain.setValueAtTime((0.22 + powerZeroToOne * 0.3) * this.masterVolume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  public playPostClang(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const freq of [640, 985, 1420]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.14 * this.masterVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    }
+  }
+
+  public playWhistle(kind: 'short' | 'long' | 'foul' | 'penalty' | 'fulltime' = 'short'): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const blast = (offset: number, dur: number, gainBoost = 1.0) => {
+      const t0 = ctx.currentTime + offset;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc1.type = 'sine';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(2820, t0);
+      osc2.frequency.setValueAtTime(2975, t0); // Pea whistle trill beat frequency!
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.16 * gainBoost * this.masterVolume, t0 + 0.02);
+      gain.gain.setValueAtTime(0.15 * gainBoost * this.masterVolume, t0 + dur - 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+      osc1.start(t0);
+      osc2.start(t0);
+      osc1.stop(t0 + dur + 0.02);
+      osc2.stop(t0 + dur + 0.02);
+    };
+
+    if (kind === 'short') {
+      blast(0, 0.34);
+    } else if (kind === 'long') {
+      blast(0, 0.72);
+    } else if (kind === 'foul') {
+      // Sharp referee foul / offside double-whistle ("pip-PEEEEP!")
+      blast(0, 0.14, 1.15);
+      blast(0.19, 0.56, 1.2);
+    } else if (kind === 'penalty') {
+      // Urgent, authoritative penalty-spot blast!
+      blast(0, 0.16, 1.25);
+      blast(0.21, 0.92, 1.32);
+    } else {
+      blast(0, 0.25);
+      blast(0.35, 0.25);
+      blast(0.7, 0.85);
+    }
+  }
+
+  public playRadioBeep(opening: boolean): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(opening ? 880 : 620, now);
+    osc.frequency.setValueAtTime(opening ? 1180 : 480, now + 0.045);
+    gain.gain.setValueAtTime(0.09 * this.masterVolume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+}

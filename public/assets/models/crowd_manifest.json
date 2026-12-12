@@ -1,0 +1,352 @@
+{
+  "archetypes": [
+    {
+      "id": "Spectator_00",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#2b1d14",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_cauc_young1.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_worksuit01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_worksuit01_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_worksuit01_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/shoes01_norm.jpg"
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short02_diff.png",
+          "normalMap": "/assets/textures/crowd/hair_short02_norm.jpg"
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_blue.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_01",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#110f0f",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_afr_young.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_casualsuit02_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_casualsuit02_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_casualsuit02_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes02_diff.jpg",
+          "normalMap": null
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_afro01_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_brown.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_02",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": false,
+      "hairColor": "#141212",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_asn_young.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_casualsuit03_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_casualsuit03_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_casualsuit03_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes03_diff.jpg",
+          "normalMap": null
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short04_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_brown.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_03",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#211712",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_cauc_young2.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_casualsuit04_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_casualsuit04_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_casualsuit04_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/shoes01_norm.jpg"
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short01_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_hazel.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_04",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": false,
+      "hairColor": "#4f3b2b",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_cauc_mid.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_casualsuit05_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_casualsuit05_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_casualsuit05_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes05_diff.jpg",
+          "normalMap": null
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short03_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_green.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_05",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#141313",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_afr_mid.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_casualsuit06_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_casualsuit06_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_casualsuit06_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes04_diff.jpg",
+          "normalMap": "/assets/textures/crowd/shoes04_norm.jpg"
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short04_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_brown.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_06",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": false,
+      "hairColor": "#9ca3af",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_cauc_old.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_elegantsuit01_diff.jpg",
+          "normalMap": null,
+          "aoMap": null
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes03_diff.jpg",
+          "normalMap": null
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short02_diff.png",
+          "normalMap": "/assets/textures/crowd/hair_short02_norm.jpg"
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_blue.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_07",
+      "gender": "male",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#171413",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_m_asn_mid.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/male_casualsuit01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/male_casualsuit01_norm.jpg",
+          "aoMap": "/assets/textures/crowd/male_casualsuit01_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes04_diff.jpg",
+          "normalMap": "/assets/textures/crowd/shoes04_norm.jpg"
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_short02_diff.png",
+          "normalMap": "/assets/textures/crowd/hair_short02_norm.jpg"
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_brown.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_08",
+      "gender": "female",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#7c5836",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_f_cauc_young1.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/female_elegantsuit01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/female_elegantsuit01_norm.jpg",
+          "aoMap": "/assets/textures/crowd/female_elegantsuit01_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes02_diff.jpg",
+          "normalMap": null
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_ponytail01_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_green.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_09",
+      "gender": "female",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#121010",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_f_afr_young.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/female_casualsuit01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/female_casualsuit01_norm.jpg",
+          "aoMap": "/assets/textures/crowd/female_casualsuit01_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/shoes01_norm.jpg"
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_afro01_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_brown.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_10",
+      "gender": "female",
+      "pose": "seated",
+      "tintable": false,
+      "hairColor": "#181412",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_f_asn_young.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/female_casualsuit02_diff.jpg",
+          "normalMap": "/assets/textures/crowd/female_casualsuit02_norm.jpg",
+          "aoMap": "/assets/textures/crowd/female_casualsuit02_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes02_diff.jpg",
+          "normalMap": null
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_bob01_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_brown.png"
+        }
+      }
+    },
+    {
+      "id": "Spectator_11",
+      "gender": "female",
+      "pose": "seated",
+      "tintable": true,
+      "hairColor": "#b58b52",
+      "parts": {
+        "Skin": {
+          "map": "/assets/textures/crowd/skin_f_cauc_young2.jpg",
+          "normalMap": "/assets/textures/crowd/skin_pore_norm.jpg"
+        },
+        "Outfit": {
+          "map": "/assets/textures/crowd/female_sportsuit01_diff.jpg",
+          "normalMap": "/assets/textures/crowd/female_sportsuit01_norm.jpg",
+          "aoMap": "/assets/textures/crowd/female_sportsuit01_ao.jpg"
+        },
+        "Shoes": {
+          "map": "/assets/textures/crowd/shoes04_diff.jpg",
+          "normalMap": "/assets/textures/crowd/shoes04_norm.jpg"
+        },
+        "Hair": {
+          "map": "/assets/textures/crowd/hair_long01_diff.png",
+          "normalMap": null
+        },
+        "Eyes": {
+          "map": "/assets/textures/crowd/eye_blue.png"
+        }
+      }
+    }
+  ]
+}

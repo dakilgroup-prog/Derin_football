@@ -1,0 +1,4 @@
+{
+  "_comment": "Drop any custom Mixamo or BVH-retargeted .glb animation files into public/assets/mocap/ and map clip names below (Idle, Jog, Sprint, Jockey, Pass, Shoot, Tackle, DiveLeft, DiveRight, CallForBall) to override built-in skeletal animations.",
+  "clips": {}
+}

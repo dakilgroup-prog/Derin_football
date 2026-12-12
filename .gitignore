@@ -1,0 +1,9 @@
+node_modules/
+dist/
+assets_staging/
+*.log
+__pycache__/
+*.pyc
+.env
+.env.*
+.claude/settings.local.json

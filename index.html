@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="/fpo.ico" />
+    <title>FPO — AI Voice Soccer 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- TOP NAVIGATION BAR (Club / Scouting / Setup Studio — Hidden by default, toggled by button!) -->
+    <header id="hub-header" class="hub-header hidden">
+      <div class="brand-logo">
+        <span class="brand-ball">⚽</span>
+        <div>
+          <div class="brand-title">FPO — AI VOICE SOCCER 3D</div>
+          <div class="brand-sub">Real-Time Mocap • TR/EN Voice Coaching • Live Skill Evolution</div>
+        </div>
+      </div>
+      <nav class="hub-tabs">
+        <button class="tab-btn active" data-tab="transfers">💰 Transfers & 50 Uniforms ($1B)</button>
+        <button class="tab-btn" data-tab="match-setup">🏟️ Match Options</button>
+        <button class="tab-btn" data-tab="team-builder">🛡️ Tactics & Lineup</button>
+        <button class="tab-btn" data-tab="scouting">🔍 3D Player Inspector</button>
+        <button class="tab-btn" data-tab="voice-settings">🎙️ Voice & AI Config</button>
+        <button id="btn-close-hub" class="tab-btn close-studio-btn">✕ Back to Stadium</button>
+      </nav>
+    </header>
+
+    <!-- HUB MAIN CONTENT PANEL (Hidden by default so the 3D stadium is unobstructed!) -->
+    <main id="hub-content" class="hub-content hidden"></main>
+
+    <!-- IN-MATCH CLEAN STADIUM HUD & PUSH-BUTTON WINDOW DOCK -->
+    <div id="match-hud" class="match-hud">
+      <!-- Rich Graphical Top-Left Broadcast TV Scorebug -->
+      <div class="scorebug">
+        <div class="sb-team sb-home-team" id="sb-home">
+          <span class="sb-crest" id="sb-home-crest"></span>
+          <span class="sb-swatch" id="sb-home-col"></span>
+          <span class="sb-name" id="sb-home-code">MY DREAM FC</span>
+        </div>
+        <div class="sb-score" id="sb-score">0 - 0</div>
+        <div class="sb-team sb-away-team" id="sb-away">
+          <span class="sb-name" id="sb-away-code">WORLD XI</span>
+          <span class="sb-swatch" id="sb-away-col"></span>
+          <span class="sb-crest" id="sb-away-crest"></span>
+        </div>
+        <div class="sb-clock" id="sb-clock">00'</div>
+        <div class="sb-poss" id="sb-poss">50%</div>
+      </div>
+
+      <!-- Compact Top-Right Window Toggle Dock & Quick Controls -->
+      <div class="hud-top-right">
+        <button id="hud-speech-toggle-btn" class="hud-pill-btn speech-on" title="Enable or Disable Speech Recognition & TTS Voice">🔊 Speech: ON</button>
+        <button id="hud-offside-btn" class="hud-pill-btn speech-on" title="Enable or Disable the Offside Rule">🚩 Offside: ON</button>
+        <button id="hud-lang-btn" class="hud-pill-btn accent-pill" title="Switch Turkish / English Continuous Speech & TTS">🇹🇷 TR</button>
+        <button id="btn-toggle-voice" class="hud-pill-btn" title="Show/Hide Voice Console (Continuous Mic Always Active)">🎙️ Voice</button>
+        <button id="btn-toggle-radar" class="hud-pill-btn" title="Show/Hide 2D Pitch Radar">🗺️ Radar</button>
+        <button id="btn-toggle-player" class="hud-pill-btn" title="Show/Hide Player & Controls Window">📊 Controls</button>
+        <button id="hud-mode-btn" class="hud-pill-btn" title="Toggle Hybrid / Coach Mode (C)">🎮 Hybrid (C)</button>
+        <button id="hud-cam-btn" class="hud-pill-btn" title="Switch Camera (1-5)">🎥 TV Auto (1-5)</button>
+        <button id="btn-open-transfers" class="hud-pill-btn accent-pill" title="Open $1 Billion World Star Transfers & 50 Uniforms">💰 Transfers ($1B)</button>
+        <button id="btn-toggle-hub" class="hud-pill-btn studio-pill" title="Open Squads, Scouting, Tactics & Settings">☰ Menus & Squads</button>
+        <button id="hud-end-btn" class="hud-pill-btn danger" title="Finish Match & View Skill Progression">⏹ End</button>
+      </div>
+
+      <!-- Goal Celebration Broadcast Banner -->
+      <div id="goal-banner" class="goal-banner hidden">
+        <div class="goal-word">GOAAAL!!</div>
+        <div id="goal-club-line" class="goal-club-line"></div>
+        <div id="goal-scorer-text" class="goal-sub"></div>
+      </div>
+
+      <!-- Live Skill XP & Trait Learning Feed (Right Edge) -->
+      <div id="xp-toast-feed" class="xp-toast-feed"></div>
+
+      <!-- TOGGLEABLE WINDOW 1: Bottom-Left Live Voice Coaching Radio Console (Hidden by default!) -->
+      <div id="win-voice" class="voice-console card-glass hidden">
+        <div class="vc-header">
+          <span id="btn-ptt" class="ptt-btn listening">🔴 Continuous Mic Active</span>
+          <span id="vc-status" class="vc-status">Continuous • TR / EN Voice</span>
+          <button class="win-close-x" data-close="win-voice" title="Hide Window">✕</button>
+        </div>
+        <div id="vc-transcript" class="vc-transcript">
+          Try: "Make a run in behind!" / "Savunma arkasına koş!", "Shoot!" / "Şut çek!", "Önde pres!"
+        </div>
+        <div id="vc-reply" class="vc-reply hidden"></div>
+        <div id="quick-voice-chips" class="quick-voice-chips"></div>
+        <form id="vc-text-form" class="vc-text-form">
+          <input id="vc-text-input" type="text" placeholder="Type coaching instruction (Türkçe or English)..." />
+          <button type="submit" class="btn-mini">Send</button>
+        </form>
+      </div>
+
+      <!-- TOGGLEABLE WINDOW 2: Bottom-Center 2D Tactical Radar Minimap (Hidden by default!) -->
+      <div id="win-radar" class="minimap-wrap card-glass hidden">
+        <div class="win-mini-bar">
+          <span>2D Tactical Radar</span>
+          <button class="win-close-x" data-close="win-radar" title="Hide Radar">✕</button>
+        </div>
+        <canvas id="minimap-canvas" width="250" height="162"></canvas>
+      </div>
+
+      <!-- TOGGLEABLE WINDOW 3: Bottom-Right Active Player Card & Controls Legend (Hidden by default!) -->
+      <div id="win-player" class="active-player-card card-glass hidden">
+        <div class="ap-top">
+          <div>
+            <div id="ap-name" class="ap-name">Coach Mode</div>
+            <div id="ap-meta" class="ap-meta">AI Controlling All 11</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div id="ap-ovr" class="ovr-badge ovr-gold">--</div>
+            <button class="win-close-x" data-close="win-player" title="Hide Window">✕</button>
+          </div>
+        </div>
+        <div class="ap-bars">
+          <div class="ap-bar-row">
+            <span>Stamina</span>
+            <div class="bar-track"><div id="ap-stamina-fill" class="bar-fill stamina" style="width:100%"></div></div>
+          </div>
+          <div class="ap-bar-row">
+            <span>Shot Power</span>
+            <div class="bar-track"><div id="ap-power-fill" class="bar-fill power" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="controls-legend">
+          <span><b>WASD</b> Move</span>
+          <span><b>Shift</b> Sprint</span>
+          <span><b>Space</b> Pass/Tackle</span>
+          <span><b>K</b> Through</span>
+          <span><b>U</b> Cross</span>
+          <span><b>Enter</b> Shoot</span>
+          <span><b>Q</b> Switch</span>
+          <span><b>M</b> Wave</span>
+        </div>
+      </div>
+
+      <!-- BOTTOM-CENTERED CONTINUOUS SPEECH RECOGNITION (LIGHT BLUE) & TTS REPLY (LIGHT TEAL) LABELS -->
+      <div id="bottom-voice-subtitles" class="bottom-voice-subtitles">
+        <div id="hud-speech-rec-label" class="hud-speech-rec-label">🎙️ Continuous Speech (TR / EN): Listening...</div>
+        <div id="hud-tts-reply-label" class="hud-tts-reply-label hidden"></div>
+      </div>
+    </div>
+
+    <!-- POST-MATCH SKILL PROGRESSION & TACTICAL LEARNING MODAL -->
+    <div id="post-match-modal" class="modal-backdrop hidden">
+      <div class="modal-card card-glass">
+        <div id="pm-content"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
