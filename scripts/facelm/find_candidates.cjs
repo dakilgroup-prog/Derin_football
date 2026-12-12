@@ -35,7 +35,7 @@ const ids = args.filter((a) => /^ws_\d{3}$/.test(a));
       if (!buf) { console.log('  skip (download failed)', f.title); continue; }
       let e = await evaluate(buf);
       // a small face in the 1280px thumbnail: retry on the full-resolution original
-      if (!e.error && e.upscale > 1.05 && f.origWidth > 1280 && f.origUrl !== f.url) {
+      if (!e.error && e.upscale > 1.05 && f.origWidth > 1280 && f.origWidth <= 4000 && f.origUrl !== f.url) {
         const big = await download(dir, f.origUrl, f.title, 'orig');
         const e2 = big && (await evaluate(big));
         if (e2 && !e2.error && e2.score > e.score) e = { ...e2, usedOriginal: true };

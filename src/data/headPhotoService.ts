@@ -8,8 +8,15 @@ const loadedHeadImages = new Map<string, HTMLImageElement>();
 const inFlightHeadImages = new Map<string, Promise<HTMLImageElement | null>>();
 let fetchInFlight = false;
 
+/**
+ * Players with no free-licence photo on Wikimedia Commons. Their earlier photos had no known source
+ * and were removed (see public/assets/heads/CREDITS.md); menus show the generated portrait and the
+ * 3D head keeps its default skin.
+ */
+const NO_FREE_HEAD_PHOTO = new Set<string>(['ws_040', 'ws_061', 'ws_150', 'ws_159', 'ws_196']);
+
 export function getLocalPlayerHeadPhotoUrl(playerId: string): string | undefined {
-  if (/^ws_\d{3}$/.test(playerId)) {
+  if (/^ws_\d{3}$/.test(playerId) && !NO_FREE_HEAD_PHOTO.has(playerId)) {
     return assetUrl(`/assets/heads/${playerId}.jpg`);
   }
   return undefined;
@@ -292,7 +299,8 @@ export async function prefetchWorldPlayerHeadPhotos(
 ): Promise<void> {
   if (fetchInFlight || typeof window === 'undefined') return;
   const missing = players.filter(
-    (p) => p.wikiSlug && !getLocalPlayerHeadPhotoUrl(p.id) && !memoryPhotoCache.has(p.id)
+    // players on the no-free-photo list are not fetched live either: only credited photos are shown
+    (p) => p.wikiSlug && !NO_FREE_HEAD_PHOTO.has(p.id) && !getLocalPlayerHeadPhotoUrl(p.id) && !memoryPhotoCache.has(p.id)
   );
   if (missing.length === 0) return;
 

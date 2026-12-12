@@ -126,6 +126,8 @@ async function evaluate(buf) {
   let img;
   try { img = decodeImage(buf); } catch { return { error: 'decode' }; }
   const owned = [img.tensor];
+  // tfjs-wasm aborts the whole process (not catchable) on very large inputs
+  if (img.w * img.h > 16e6) { img.tensor.dispose(); return { error: 'too large' }; }
   try {
     const faces = await detectFaces(img.tensor, 0.5);
     if (!faces.length) return { error: 'no face' };

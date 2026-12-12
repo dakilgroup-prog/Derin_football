@@ -2,6 +2,7 @@
 //
 //   node scripts/facelm/trace_sources.cjs [ws_001 ...] [--cache <dir>] [--threshold 0.85]
 //   node scripts/facelm/trace_sources.cjs --write-credits [--cache <dir>]
+//   node scripts/facelm/trace_sources.cjs --accept ws_068 ... [--cache <dir>]   (same photo, checked by eye)
 //
 // For every player (default: all whose photo is not yet in CREDITS.md) it takes the free-licence Commons files
 // that find_candidates would offer (Wikipedia lead images first, then the player's Commons category and search),
@@ -68,6 +69,19 @@ function credited() {
 (async () => {
   const results = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
   const players = playerTitles();
+
+  // A cropped or re-processed copy of the same photo can score just under the threshold. After checking the
+  // head and its best candidate side by side (same background, kit and pose), mark it as the source by hand.
+  if (args[0] === '--accept') {
+    for (const id of args.slice(1)) {
+      const r = results[id];
+      if (!r || !r.best) { console.log(`${id}: no candidate to accept`); continue; }
+      results[id] = { match: r.best, score: r.score, checked: r.checked, accepted: 'visual check' };
+      console.log(`${id}: accepted ${r.best.title} (score ${r.score})`);
+    }
+    fs.writeFileSync(OUT, JSON.stringify(results, null, 1));
+    return;
+  }
 
   if (args[0] === '--write-credits') {
     const done = credited();
