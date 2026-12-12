@@ -8,6 +8,7 @@
 # - The Caddy block for fpo.ameborsa.com is added once (Caddyfile backed up first); the AMENIUM block is not touched.
 # - ameborsa.com/fpo/ needs no DNS change. fpo.ameborsa.com needs an A record fpo -> 18.158.68.178 in the
 #   zone that ameborsa.com is delegated to (ns-8.awsdns-01.com, ...), otherwise Caddy cannot get its certificate.
+# - android/assetlinks.json is published at https://ameborsa.com/.well-known/assetlinks.json (Android app).
 # - The SSH key never goes into git. Without FPO_SSH_KEY the script stops.
 set -euo pipefail
 HOST="ubuntu@18.158.68.178"
@@ -16,12 +17,21 @@ SSH=(ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20 "$HOST")
 cd "$(dirname "$0")/.."
 
 npm run build
+# the Android app, when built (scripts/build_android.sh), is offered at https://ameborsa.com/fpo/fpo.apk
+if [ -f android/app-release-signed.apk ]; then cp android/app-release-signed.apk dist/fpo.apk; fi
 
 echo "Uploading dist/ ..."
 "${SSH[@]}" 'sudo mkdir -p /srv/fpo.new && sudo chown ubuntu:ubuntu /srv/fpo.new && rm -rf /srv/fpo.new/*'
 tar -C dist -czf - . | "${SSH[@]}" 'tar -C /srv/fpo.new -xzf -'
 # swap in one step so visitors never see a half-uploaded game
 "${SSH[@]}" 'sudo rm -rf /srv/fpo.old; if [ -d /srv/fpo ]; then sudo mv /srv/fpo /srv/fpo.old; fi; sudo mv /srv/fpo.new /srv/fpo; sudo rm -rf /srv/fpo.old'
+
+# Digital Asset Links for the Android app (android/, Trusted Web Activity). Android checks
+# https://ameborsa.com/.well-known/assetlinks.json; without it the app shows a browser address bar.
+if [ -f android/assetlinks.json ]; then
+  "${SSH[@]}" 'sudo mkdir -p /srv/fpo-wellknown/.well-known && sudo chown -R ubuntu:ubuntu /srv/fpo-wellknown'
+  "${SSH[@]}" 'cat > /srv/fpo-wellknown/.well-known/assetlinks.json' < android/assetlinks.json
+fi
 
 "${SSH[@]}" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -53,6 +63,50 @@ if ! grep -q 'handle_path /fpo/\*' "$CF"; then
     exit 1
   fi
 fi
+# The page itself must be revalidated on every visit, otherwise phones (and the Android app) keep
+# running an old build from the browser cache. Asset files have hashed names and stay cacheable.
+if ! grep -q 'fpo-page-nocache' "$CF"; then
+  sudo cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
+  sudo awk '
+    { print }
+    /^\thandle_path \/fpo\/\* \{/ && !done {
+      print "\t\t@fpopage path / /index.html /manifest.webmanifest # fpo-page-nocache"
+      print "\t\theader @fpopage Cache-Control \"no-cache\""
+      done = 1
+    }' "$CF" | sudo tee "$CF.new" >/dev/null
+  if sudo caddy validate --config "$CF.new" --adapter caddyfile; then
+    sudo mv "$CF.new" "$CF"
+    sudo systemctl reload caddy
+    echo "Caddy: no-cache for the FPO page added and reloaded."
+  else
+    sudo rm -f "$CF.new"
+    echo "Caddy: new config invalid, nothing changed." >&2
+    exit 1
+  fi
+fi
+# ameborsa.com/.well-known/assetlinks.json : only this one file, nothing else under .well-known
+if ! grep -q 'fpo-wellknown' "$CF"; then
+  sudo cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
+  sudo awk '
+    { print }
+    /^ameborsa\.com, www\.ameborsa\.com \{/ && !done {
+      print "\thandle /.well-known/assetlinks.json {"
+      print "\t\troot * /srv/fpo-wellknown"
+      print "\t\theader Content-Type application/json"
+      print "\t\tfile_server"
+      print "\t}"
+      done = 1
+    }' "$CF" | sudo tee "$CF.new" >/dev/null
+  if sudo caddy validate --config "$CF.new" --adapter caddyfile; then
+    sudo mv "$CF.new" "$CF"
+    sudo systemctl reload caddy
+    echo "Caddy: ameborsa.com/.well-known/assetlinks.json added and reloaded."
+  else
+    sudo rm -f "$CF.new"
+    echo "Caddy: new config invalid, nothing changed." >&2
+    exit 1
+  fi
+fi
 if ! grep -q '^fpo.ameborsa.com' "$CF"; then
   sudo cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
   sudo tee -a "$CF" >/dev/null <<'CADDY'
@@ -74,4 +128,4 @@ else
   echo "Caddy block already present."
 fi
 REMOTE
-echo "Done: https://fpo.ameborsa.com"
+echo "Done: https://ameborsa.com/fpo/"

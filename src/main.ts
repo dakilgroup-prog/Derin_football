@@ -42,6 +42,8 @@ class SoccerGameApp {
   private inActiveMatch = false;
   /** on-screen joystick + buttons, created only on touch devices */
   private touch: TouchControls | null = null;
+  private touchHubEl: HTMLElement | null = null;
+  private touchModalEl: HTMLElement | null = null;
   private currentHubTab = 'transfers';
   private lastFrameTime = performance.now();
   private lastScorebugKey = '';
@@ -820,6 +822,9 @@ class SoccerGameApp {
     const home = this.state.teams.find((t) => t.id === ms.homeTeamId) || this.state.teams[0];
     const away = this.state.teams.find((t) => t.id === ms.awayTeamId) || this.state.teams[1];
 
+    // the hub's 3D player previews keep a second WebGL view drawing every frame; stop them
+    this.studio.disposePreview();
+    this.transferStudio?.disposePreview();
     document.getElementById('hub-header')!.classList.add('hidden');
     document.getElementById('hub-content')!.classList.add('hidden');
     document.getElementById('btn-toggle-hub')?.classList.remove('active-win');
@@ -1146,7 +1151,17 @@ class SoccerGameApp {
     this.lastFrameTime = now;
 
     try {
-      this.touch?.setVisible(this.inActiveMatch);
+      if (this.touch) {
+        // Only over live play: never on top of the hub menus or the post-match modal.
+        this.touchHubEl ??= document.getElementById('hub-content');
+        this.touchModalEl ??= document.getElementById('post-match-modal');
+        this.touch.setVisible(
+          this.inActiveMatch &&
+            !this.match.isPaused &&
+            (this.touchHubEl?.classList.contains('hidden') ?? true) &&
+            (this.touchModalEl?.classList.contains('hidden') ?? true)
+        );
+      }
       if (this.inActiveMatch) {
         const frameInput = this.input.pollFrame();
         this.match.step(dt, frameInput);

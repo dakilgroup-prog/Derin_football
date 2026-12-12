@@ -16,6 +16,13 @@
   padding: 0;
 }
 
+html {
+  /* keep Chrome on Android from enlarging the text when the phone's system font size is large;
+     enlarged HUD text pushed buttons off the right edge */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 html,
 body {
   width: 100%;
@@ -1913,4 +1920,23 @@ body.touch-match #canvas-container { touch-action: none; }
 @media (max-height: 420px) {
   .tc-buttons { transform: scale(0.84); transform-origin: right bottom; }
   .tc-stick-base { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+}
+
+/* Phones in landscape (short screens): the hub and the match HUD were laid out
+   for a desktop window and covered most of a ~400 px tall screen. Scale them down
+   as a whole so every control stays reachable without rewriting each panel. */
+@media (max-height: 520px) {
+  .hub-header { zoom: 0.6; }
+  .hub-header .brand-sub { display: none; }
+  .hub-content { zoom: 0.62; top: 92px; }
+  .scorebug { zoom: 0.62; }
+  /* zoom also scales the element's own offsets, hence the division. Phones with a notch and
+     rounded corners (e.g. Huawei P30) need the safe-area gap plus a margin on the right. */
+  .hud-top-right { zoom: 0.62; max-width: 860px; right: calc(max(16px, env(safe-area-inset-right) + 10px) / 0.62); }
+  .scorebug { left: calc(max(14px, env(safe-area-inset-left) + 8px) / 0.62); }
+  .voice-console, .minimap-wrap, .active-player-card { zoom: 0.65; }
+  .bottom-voice-subtitles { zoom: 0.6; }
+  .goal-banner { zoom: 0.7; }
+  .xp-toast-feed { zoom: 0.6; top: calc(88px / 0.6); right: calc(max(16px, env(safe-area-inset-right) + 10px) / 0.6); }
+  #post-match-modal > * { zoom: 0.68; }
 }

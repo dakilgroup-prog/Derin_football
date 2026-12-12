@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ameborsa.fpo",
+      "sha256_cert_fingerprints": ["47:36:65:A9:88:14:F8:7A:94:0F:32:BC:91:DA:2B:81:DB:20:95:7D:DB:27:FD:C1:C0:49:9B:7E:58:DF:49:D2"]
+    }
+  }
+]

@@ -1,0 +1,7 @@
+# Everything Bubblewrap generates from twa-manifest.json, plus the build outputs.
+# Kept in git: twa-manifest.json, assetlinks.json, .gitignore. The signing key lives
+# outside the repo (C:\Users\AME\.fpo-android) and never comes here.
+*
+!.gitignore
+!twa-manifest.json
+!assetlinks.json

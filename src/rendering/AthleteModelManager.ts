@@ -1,4 +1,5 @@
 import { assetUrl } from '../assetUrl';
+import { IS_LOW_QUALITY } from './quality';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -63,6 +64,29 @@ export interface SpawnedAthlete {
   update: (dt: number, lookTargetWorld?: THREE.Vector3 | null) => void;
   showSpeechBubble: (text: string, durationSec?: number) => void;
   dispose: () => void;
+}
+
+/**
+ * SkeletonUtils.clone gives every skinned mesh its own Skeleton copy, even when the
+ * source meshes shared one armature. Each copy is then recomputed and uploaded as a
+ * bone texture every frame (about ten per player). Meshes driven by the same cloned
+ * bones with the same inverse bind matrices are pointed at one Skeleton instead.
+ */
+function shareClonedSkeletons(root: THREE.Object3D): void {
+  const shared: THREE.Skeleton[] = [];
+  root.traverse((obj) => {
+    const mesh = obj as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const sk = mesh.skeleton;
+    const match = shared.find(
+      (s) =>
+        s.bones.length === sk.bones.length &&
+        s.bones.every((b, i) => b === sk.bones[i]) &&
+        s.boneInverses.every((m, i) => m.equals(sk.boneInverses[i]))
+    );
+    if (match) mesh.skeleton = match;
+    else shared.push(sk);
+  });
 }
 
 export class AthleteModelManager {
@@ -747,6 +771,7 @@ export class AthleteModelManager {
 
     if (this.baseScene) {
       model = SkeletonUtils.clone(this.baseScene);
+      shareClonedSkeletons(model);
       model.traverse((child) => {
         if ((child as THREE.Bone).isBone) {
           if (child.name === 'mixamorig:Head' || child.name === 'Head') {
@@ -758,7 +783,17 @@ export class AthleteModelManager {
           const mesh = child as THREE.Mesh;
           mesh.castShadow = true;
           mesh.receiveShadow = true;
-          mesh.frustumCulled = false;
+          // Phones skip players outside the camera view. Skinned bounds come from the
+          // bind-pose geometry with room for running limbs: three's own skinned bounds
+          // would be computed lazily from bone matrices that may not be posed yet.
+          mesh.frustumCulled = IS_LOW_QUALITY;
+          if (IS_LOW_QUALITY && (mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+            const geo = mesh.geometry;
+            if (!geo.boundingSphere) geo.computeBoundingSphere();
+            const bounds = geo.boundingSphere!.clone();
+            bounds.radius *= 1.6;
+            (mesh as THREE.SkinnedMesh).boundingSphere = bounds;
+          }
 
           // Toggle 3D hairstyle meshes
           if (mesh.name.startsWith('Hair_')) {
@@ -924,6 +959,27 @@ export class AthleteModelManager {
     if (buildHeadBone) {
       const inv = 1 / player.appearance.buildMorph;
       buildHeadBone.scale.set(inv, 1, inv);
+    }
+    if (IS_LOW_QUALITY) {
+      // Phones: drop the per-pixel detail layers (pore/fabric normal maps, sheen, clearcoat) and the teeth.
+      // From the broadcast camera they are a few pixels wide; on a phone GPU they cost the most.
+      model.traverse((obj) => {
+        // teeth are ~7k triangles per player and never visible from the match cameras
+        if (obj.name === 'AthleteTeeth') obj.visible = false;
+        const mat = (obj as THREE.Mesh).material;
+        if (!mat) return;
+        for (const m of Array.isArray(mat) ? mat : [mat]) {
+          const std = m as THREE.MeshPhysicalMaterial;
+          if (std.normalMap) std.normalMap = null;
+          if (std.isMeshPhysicalMaterial) {
+            std.sheen = 0;
+            std.clearcoat = 0;
+            std.transmission = 0;
+            std.iridescence = 0;
+          }
+          m.needsUpdate = true;
+        }
+      });
     }
     root.add(model);
 

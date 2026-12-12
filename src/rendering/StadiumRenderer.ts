@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { IS_LOW_QUALITY } from './quality';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -29,6 +30,11 @@ export class StadiumRenderer {
   public camera: THREE.PerspectiveCamera;
   public renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
+  /** canvas resolution scale: up to 2x on desktop, at most 1x on phones (and lowered if frames are slow) */
+  private pixelRatio = Math.min(window.devicePixelRatio, IS_LOW_QUALITY ? 1 : 2);
+  private frameMsAvg = 16;
+  private lastFrameAt = 0;
+  private nextResolutionCheckAt = 0;
   private bloomPass: UnrealBloomPass;
 
   private container: HTMLElement;
@@ -109,9 +115,24 @@ export class StadiumRenderer {
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(this.pixelRatio);
+    // phones: no shadow maps (players keep their contact shadows), see quality.ts
+    this.renderer.shadowMap.enabled = !IS_LOW_QUALITY;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Draw opaque objects grouped by shader program. The default order (by material id)
+    // walks each player's ~10 materials in turn and switched programs on almost every draw.
+    const glProps = this.renderer.properties;
+    const programId = (m: THREE.Material): number =>
+      (glProps.get(m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
+    this.renderer.setOpaqueSort(
+      (a, b) =>
+        a.groupOrder - b.groupOrder ||
+        a.renderOrder - b.renderOrder ||
+        programId(a.material) - programId(b.material) ||
+        a.material.id - b.material.id ||
+        a.z - b.z ||
+        a.id - b.id
+    );
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -123,7 +144,7 @@ export class StadiumRenderer {
       type: THREE.UnsignedByteType,
     });
     this.composer = new EffectComposer(this.renderer, renderTarget);
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.composer.setPixelRatio(this.pixelRatio);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.42, 0.90);
@@ -742,7 +763,7 @@ export class StadiumRenderer {
 
     const macroTex = new THREE.CanvasTexture(canvas);
     macroTex.colorSpace = THREE.SRGBColorSpace;
-    macroTex.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
+    macroTex.anisotropy = Math.min(IS_LOW_QUALITY ? 4 : 16, this.renderer.capabilities.getMaxAnisotropy());
 
     const loadTiled = (url: string, srgb: boolean, rx = 44, ry = 28) => {
       const t = this.texLoader.load(url);
@@ -750,7 +771,7 @@ export class StadiumRenderer {
       t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(rx, ry);
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      t.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
+      t.anisotropy = Math.min(IS_LOW_QUALITY ? 4 : 16, this.renderer.capabilities.getMaxAnisotropy());
       return t;
     };
 
@@ -798,7 +819,9 @@ export class StadiumRenderer {
           vec3 baseSoccerGreen = mix(diffuseColor.rgb, fineLawn * 1.05, 0.36) * macroMod;
           float bladeContrast = mix(0.80, 1.22, clamp(fineLawn.g * 2.4, 0.0, 1.0));
           vec3 multiScaleLawn = baseSoccerGreen * bladeContrast;
-          diffuseColor.rgb = mix(multiScaleLawn, diffuseColor.rgb, isChalk);
+          // darker green (x0.5: the pitch sits in the bright, compressed end of ACES tone mapping, so
+          // smaller cuts barely show) so the white ball stands out; the chalk lines keep their white
+          diffuseColor.rgb = mix(multiScaleLawn * 0.5, diffuseColor.rgb, isChalk);
           `
         );
     };
@@ -828,7 +851,7 @@ export class StadiumRenderer {
   }
 
   private buildInstancedGrassBlades(): void {
-    const bladeCount = 22000;
+    const bladeCount = IS_LOW_QUALITY ? 6000 : 22000;
     const bladeGeom = new THREE.ConeGeometry(0.033, 0.12, 3, 1);
     bladeGeom.translate(0, 0.06, 0);
 
@@ -884,7 +907,8 @@ export class StadiumRenderer {
       this.grassInstanced.setMatrixAt(i, dummy.matrix);
 
       const stripeIdx = Math.floor(((x + PITCH_LENGTH / 2) / PITCH_LENGTH) * 18);
-      color.setHSL(0.31, 0.52, (stripeIdx % 2 === 0 ? 0.31 : 0.25) + rand() * 0.05);
+      // grass blades follow the darker pitch green
+      color.setHSL(0.31, 0.52, (stripeIdx % 2 === 0 ? 0.19 : 0.155) + rand() * 0.035);
       this.grassInstanced.setColorAt(i, color);
     }
     this.grassInstanced.instanceMatrix.needsUpdate = true;
@@ -1411,7 +1435,19 @@ export class StadiumRenderer {
           clearcoatRoughness: 0.28,
         });
 
-        const seatInst = new THREE.InstancedMesh(sg, seatMat, allChairs.length);
+        // Phones: each sculpted chair is ~160 triangles (2 M for the bowl); a plain box in the
+        // same per-seat colour reads the same from the broadcast camera.
+        let seatGeomUsed: THREE.BufferGeometry = sg;
+        let seatMatUsed: THREE.Material = seatMat;
+        if (IS_LOW_QUALITY) {
+          sg.computeBoundingBox();
+          const bb = sg.boundingBox!;
+          const size = bb.getSize(new THREE.Vector3());
+          const center = bb.getCenter(new THREE.Vector3());
+          seatGeomUsed = new THREE.BoxGeometry(size.x, size.y, size.z).translate(center.x, center.y, center.z);
+          seatMatUsed = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        }
+        const seatInst = new THREE.InstancedMesh(seatGeomUsed, seatMatUsed, allChairs.length);
         // Seats receive real roof/truss shadows & have baked under-seat terrace AO; skipping shadow-pass rasterization prevents GPU stalls!
         seatInst.castShadow = false;
         seatInst.receiveShadow = true;
@@ -1667,6 +1703,11 @@ export class StadiumRenderer {
           const assignedSeats = seatsByArch.get(arch.id) || [];
           if (assignedSeats.length === 0) return;
 
+          if (IS_LOW_QUALITY) {
+            this.addSimpleFans(arch.id, arch.tintable, assignedSeats, partGeoms, nextRand, homeGarmentVariations, awayGarmentVariations);
+            return;
+          }
+
           const [
             skinMap,
             skinNorm,
@@ -1803,6 +1844,75 @@ export class StadiumRenderer {
       );
     } catch (err) {
       console.warn('Arena or 3D human crowd load warning:', err);
+    }
+  }
+
+  /**
+   * Phone crowd: the sculpted spectators are ~3,000 triangles each (about 15 M for a full
+   * stadium), far beyond a phone GPU. Each fan becomes a body box and a low-poly head (~32
+   * triangles), sized and placed from the archetype's own mesh bounds so they still sit in
+   * the seats, in the same shirt colours. No textures are loaded and the crowd does not move.
+   */
+  private addSimpleFans(
+    archId: string,
+    tintable: boolean,
+    seats: SeatTuple[],
+    partGeoms: Map<string, THREE.BufferGeometry>,
+    nextRand: () => number,
+    homeColors: number[],
+    awayColors: number[]
+  ): void {
+    const outfit = partGeoms.get(`${archId}_Outfit`);
+    if (!outfit || seats.length === 0) return;
+    outfit.computeBoundingBox();
+    const body = outfit.boundingBox!.clone();
+    const hair = partGeoms.get(`${archId}_Hair`) ?? partGeoms.get(`${archId}_Skin`);
+    hair?.computeBoundingBox();
+    const headBox = hair?.boundingBox ?? body;
+
+    const bodySize = body.getSize(new THREE.Vector3());
+    const bodyCenter = body.getCenter(new THREE.Vector3());
+    // the outfit box spans the shoulders and arms; a fan reads better a little narrower
+    const bodyGeom = new THREE.BoxGeometry(bodySize.x * 0.7, bodySize.y, bodySize.z * 0.8).translate(
+      bodyCenter.x,
+      bodyCenter.y,
+      bodyCenter.z
+    );
+    const headR = 0.11;
+    const headCenter = headBox.getCenter(new THREE.Vector3());
+    const headGeom = new THREE.IcosahedronGeometry(headR, 0).translate(
+      headCenter.x,
+      Math.max(body.max.y, headBox.max.y - headR),
+      headCenter.z
+    );
+
+    const n = seats.length;
+    const bodies = new THREE.InstancedMesh(bodyGeom, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    const heads = new THREE.InstancedMesh(headGeom, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    const skinTones = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x5c3a21];
+    const plainShirts = [0x1e293b, 0x334155, 0x7f1d1d, 0x1e3a8a, 0x14532d, 0xf8fafc];
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    seats.forEach(([tx, ty, tz, yaw, , sectorCode], i) => {
+      dummy.position.set(tx, ty, tz);
+      dummy.rotation.set(0, yaw + (nextRand() - 0.5) * 0.12, 0);
+      const stature = 0.94 + nextRand() * 0.11;
+      dummy.scale.set(stature, stature, stature);
+      dummy.updateMatrix();
+      bodies.setMatrixAt(i, dummy.matrix);
+      heads.setMatrixAt(i, dummy.matrix);
+      const palette = tintable ? (sectorCode === 2 ? awayColors : homeColors) : plainShirts;
+      bodies.setColorAt(i, color.setHex(palette[Math.floor(nextRand() * palette.length)]));
+      heads.setColorAt(i, color.setHex(skinTones[Math.floor(nextRand() * skinTones.length)]));
+    });
+    for (const m of [bodies, heads]) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.computeBoundingSphere();
+      this.scene.add(m);
+      this.crowdMeshes.push(m);
     }
   }
 
@@ -2254,6 +2364,63 @@ export class StadiumRenderer {
       }
     }
 
-    this.composer.render();
+    if (IS_LOW_QUALITY) {
+      // phones: straight to the canvas, no bloom / grade passes; lower the resolution while frames stay slow
+      this.renderer.render(this.scene, this.camera);
+      this.adaptResolution();
+    } else {
+      this.composer.render();
+    }
+  }
+
+  /**
+   * three draws transparent double-sided materials (hair, eyebrows, some stadium props)
+   * in two passes and flags the material for an update before each one, so their shader
+   * program is looked up again on every draw: about 55 per frame in a match. On phones
+   * they are drawn in one pass instead. Players spawn over time, so this re-runs.
+   */
+  private singlePassTransparents(): void {
+    this.scene.traverse((obj) => {
+      const mat = (obj as THREE.Mesh).material;
+      if (!mat) return;
+      for (const m of Array.isArray(mat) ? mat : [mat]) {
+        if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
+      }
+    });
+  }
+
+  private fpsEl: HTMLElement | null = null;
+  private nextFpsLabelAt = 0;
+
+  /** Phones: a small frame-rate readout, so a player can report how the game runs on their device. */
+  private updateFpsLabel(now: number): void {
+    if (now < this.nextFpsLabelAt) return;
+    this.nextFpsLabelAt = now + 500;
+    if (!this.fpsEl) {
+      const el = document.createElement('div');
+      el.id = 'fps-label';
+      el.style.cssText =
+        'position:fixed;bottom:2px;left:4px;z-index:1000;pointer-events:none;' +
+        'font:600 10px/1.3 ui-monospace,monospace;color:#bbf7d0;background:rgba(0,0,0,0.45);padding:1px 6px;border-radius:4px';
+      document.body.appendChild(el);
+      this.fpsEl = el;
+    }
+    this.fpsEl.textContent = `${Math.round(1000 / this.frameMsAvg)} fps · ${this.pixelRatio.toFixed(2)}x`;
+  }
+
+  private adaptResolution(): void {
+    const now = performance.now();
+    const dt = now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    if (dt <= 0 || dt > 500) return; // tab switch, loading hitch
+    this.frameMsAvg += (dt - this.frameMsAvg) * 0.05;
+    this.updateFpsLabel(now);
+    if (now < this.nextResolutionCheckAt) return;
+    this.nextResolutionCheckAt = now + 2500;
+    this.singlePassTransparents();
+    if (this.frameMsAvg > 1000 / 26 && this.pixelRatio > 0.75) {
+      this.pixelRatio = Math.max(0.75, +(this.pixelRatio - 0.15).toFixed(2));
+      this.renderer.setPixelRatio(this.pixelRatio);
+    }
   }
 }
