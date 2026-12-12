@@ -87,6 +87,14 @@ export async function loadOrCreateCareerState(): Promise<SavedCareerState> {
       }
       saved.voiceSettings.continuousListening = true;
       saved.transferBudgetMillions = TRANSFER_BUDGET_MILLIONS;
+      // Looks (hair, beard, height, weight, build) come from the code's player data, not the save, so data fixes reach old saves
+      const freshById = new Map(createWorld200PlayerPool().map((p) => [p.id, p]));
+      for (const p of saved.players) {
+        const fresh = freshById.get(p.id);
+        if (fresh) {
+          p.appearance = { ...fresh.appearance, shirtNumber: p.appearance.shirtNumber, bootColorHex: p.appearance.bootColorHex };
+        }
+      }
       if (!Array.isArray(saved.selectedSquadIds)) {
         saved.selectedSquadIds = [...saved.teams[0].starterIds, ...saved.teams[0].subIds].slice(0, 20);
       }

@@ -1,4 +1,10 @@
+import { CrowdChantSynth } from './CrowdChantSynth';
+import { RecordedChantPlayer } from './RecordedChantPlayer';
+
 export class MatchSoundEngine {
+  private chants: CrowdChantSynth | null = null;
+  /** real stadium recordings; when loaded they replace the synthesized chants */
+  private songs: RecordedChantPlayer | null = null;
   private ctx: AudioContext | null = null;
   private crowdGain: GainNode | null = null;
   private crowdFilter: BiquadFilterNode | null = null;
@@ -23,6 +29,8 @@ export class MatchSoundEngine {
     if (this.crowdGain && this.ctx) {
       this.crowdGain.gain.setTargetAtTime(0.08 * this.masterVolume, this.ctx.currentTime, 0.2);
     }
+    this.chants?.setVolume(this.masterVolume);
+    this.songs?.setVolume(this.masterVolume);
   }
 
   public startCrowdAmbience(): void {
@@ -63,6 +71,10 @@ export class MatchSoundEngine {
     this.crowdFilter.connect(this.crowdGain);
     this.crowdGain.connect(ctx.destination);
     noise.start();
+
+    // Song-like chants, claps and drum on top of the murmur
+    this.chants = new CrowdChantSynth(ctx, ctx.destination, this.masterVolume);
+    this.songs = new RecordedChantPlayer(ctx, ctx.destination, this.masterVolume);
   }
 
   public updateCrowdExcitement(dangerZeroToOne: number): void {
@@ -71,6 +83,8 @@ export class MatchSoundEngine {
     const targetFreq = 480 + dangerZeroToOne * 550;
     this.crowdGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.35);
     this.crowdFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.35);
+    if (this.songs?.ready) this.songs.update(dangerZeroToOne);
+    else this.chants?.update(dangerZeroToOne);
   }
 
   public triggerGoalRoar(): void {
@@ -82,6 +96,8 @@ export class MatchSoundEngine {
     this.crowdGain.gain.setTargetAtTime(0.09 * this.masterVolume, now + 3.2, 1.2);
     this.crowdFilter.frequency.setTargetAtTime(1150, now, 0.1);
     this.crowdFilter.frequency.setTargetAtTime(520, now + 3.2, 1.2);
+    if (this.songs?.ready) this.songs.celebrate();
+    else this.chants?.celebrate();
   }
 
   public triggerCrowdReaction(kind: 'wave' | 'shot' | 'applause' | 'gasp'): void {

@@ -56,7 +56,7 @@ export class OpenDomainAiEngine {
         `1. Directly answer ANY topic (science, history, geography, math, daily life, humor, or the match) with real facts and wit.`,
         `2. Write a complete, self-contained answer in 10 to 18 words MAXIMUM (strictly under 20 words).`,
         `3. Plain spoken prose only: no markdown, no bullets, no emojis.`,
-        `4. Live match context (mention ONLY if user asks about the game): ${matchSummary}. Local clock: ${nowTime}.`,
+        `4. Live match context and both squads (mention ONLY if user asks about the game or players): ${matchSummary}. Local clock: ${nowTime}.`,
       ].join(' ');
     }
 
@@ -68,8 +68,8 @@ export class OpenDomainAiEngine {
       `2. Do NOT talk about soccer unless the user specifically asks about soccer or the ongoing match.`,
       `3. Write a complete, self-contained answer in 10 to 18 words MAXIMUM (strictly under 20 words so nothing is truncated).`,
       `4. Plain spoken sentence only: no markdown, no lists, no asterisks, no emojis.`,
-      `5. If the user input is completely unintelligible random noise, reply ONLY with: [SKIP]`,
-      `6. Live match telemetry (use ONLY if user asks about the current match/score/stamina): ${matchSummary}. Local time: ${nowTime}.`,
+      `5. The microphone is always open. If the input is unintelligible, or is clearly not meant for you (background conversation, TV or radio, song lyrics, someone talking to another person) and is neither a question nor about this game, football or its players, reply ONLY with: [SKIP]`,
+      `6. Live match telemetry and both squads (use ONLY when the user asks about the match, the teams or the players; use these real names and numbers): ${matchSummary}. Local time: ${nowTime}.`,
     ].join(' ');
   }
 

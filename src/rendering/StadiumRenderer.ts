@@ -2010,10 +2010,12 @@ export class StadiumRenderer {
       this.tvCutTimer = 0;
     }
 
-    let desiredFov = mode === 'closeup' ? 30 : mode === 'follow' ? 46 : 39;
+    // Telephoto cuts are kept at >= 25° FOV: at 17.5-19.5° they filled the screen with faces, which the
+    // real-time head textures do not hold up to.
+    let desiredFov = mode === 'closeup' ? 34 : mode === 'follow' ? 46 : 39;
     if (mode === 'broadcast') {
-      if (this.tvCutKind === 'goal_zoom') desiredFov = 17.5;
-      else if (this.tvCutKind === 'zoom_follow') desiredFov = 19.5;
+      if (this.tvCutKind === 'goal_zoom') desiredFov = 25;
+      else if (this.tvCutKind === 'zoom_follow') desiredFov = 25;
       else desiredFov = 39.0 + goalProx * 3.8; // Widen to 42.8° near either goal so shooter, ball, goalkeeper & posts all fit!
     }
 
@@ -2063,12 +2065,13 @@ export class StadiumRenderer {
     } else if (mode === 'closeup' && controlledPos) {
       const fx = Math.sin(controlledFacingYaw);
       const fz = Math.cos(controlledFacingYaw);
+      // Mid shot (waist-up to full body) from ~5 m instead of a 1.5 m face portrait.
       this.camPosTarget.set(
-        controlledPos.x + fx * 1.48 + fz * 0.28,
-        1.56,
-        controlledPos.z + fz * 1.48 - fx * 0.28
+        controlledPos.x + fx * 5.0 + fz * 1.1,
+        2.1,
+        controlledPos.z + fz * 5.0 - fx * 1.1
       );
-      this.camLookTarget.set(controlledPos.x, 1.54, controlledPos.z);
+      this.camLookTarget.set(controlledPos.x, 1.15, controlledPos.z);
     } else if (mode === 'follow') {
       const anchor = controlledPos || ballPos;
       // Frame from behind the action looking toward whichever goalpost & goalkeeper are being attacked/defended!

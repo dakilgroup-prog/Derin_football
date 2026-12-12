@@ -189,6 +189,10 @@ class SoccerGameApp {
         return;
       }
       if (!this.inActiveMatch) return;
+      if (ev.code === 'KeyV' && !ev.repeat) {
+        this.toggleInstantReplay();
+        return;
+      }
       if (ev.code === 'KeyM' && !ev.repeat) {
         this.stadium.triggerMexicanWave(1.75);
         this.sound.triggerCrowdReaction('wave');
@@ -239,6 +243,7 @@ class SoccerGameApp {
         awayShots: this.match.awayShots,
         formation: this.match.homeTeam?.formation || '4-3-3',
         selectedPlayer,
+        allEntities: this.match.entities,
       },
       (cmd) => this.match.applyVoiceCommand(cmd)
     );
@@ -465,7 +470,25 @@ class SoccerGameApp {
     }
   }
 
+  /** V key / REPLAY button: start an instant replay of the last 8 s, or skip the running one. */
+  private toggleInstantReplay(): void {
+    if (!this.inActiveMatch || !this.match) return;
+    const tr = this.state.voiceSettings.language === 'tr';
+    if (this.match.replay.isActive) {
+      this.match.skipReplay();
+    } else if (!this.match.requestReplay()) {
+      this.pushXpToast(tr ? '⏪ Şu an replay gösterilemiyor' : '⏪ Replay not available right now', false);
+    }
+  }
+
   private bindHudButtons(): void {
+    document.getElementById('hud-replay-btn')?.addEventListener('click', (ev) => {
+      this.toggleInstantReplay();
+      (ev.currentTarget as HTMLElement).blur();
+    });
+    document.addEventListener('click', (ev) => {
+      if ((ev.target as HTMLElement | null)?.closest?.('#replay-banner')) this.match?.skipReplay();
+    });
     document.getElementById('hud-offside-btn')?.addEventListener('click', (ev) => {
       const enabled = this.state.matchSettings.offsideEnabled !== false;
       this.state.matchSettings.offsideEnabled = !enabled;
@@ -653,7 +676,7 @@ class SoccerGameApp {
               <option value="follow" ${ms.cameraMode === 'follow' ? 'selected' : ''}>Third-Person Action Follow (2)</option>
               <option value="tactical" ${ms.cameraMode === 'tactical' ? 'selected' : ''}>Overhead Tactical Analyst (3)</option>
               <option value="sideline" ${ms.cameraMode === 'sideline' ? 'selected' : ''}>Touchline Manager Dugout (4)</option>
-              <option value="closeup" ${ms.cameraMode === 'closeup' ? 'selected' : ''}>Player Face Close-Up Portrait (5)</option>
+              <option value="closeup" ${ms.cameraMode === 'closeup' ? 'selected' : ''}>Player Close-Up, Mid Shot (5)</option>
             </select>
           </label>
           <label>Stadium Atmosphere & Lighting

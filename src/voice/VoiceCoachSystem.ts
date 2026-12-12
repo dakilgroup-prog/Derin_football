@@ -48,6 +48,8 @@ export interface LiveMatchAiContext {
   awayShots: number;
   formation: string;
   selectedPlayer: MatchPlayerEntity | null;
+  /** Every player on the pitch (both teams), for name matching and squad questions. */
+  allEntities?: MatchPlayerEntity[];
 }
 
 export interface VoiceHudCallbacks {
@@ -73,6 +75,43 @@ function isGeneralQuestionUtterance(rawText: string, norm: string): boolean {
   return /\b(nedir|kimdir|neresi|neresidir|nere|nerede|nerededir|ne zaman|kac|kactir|neden|niye|nasil|hangi|hangisi|hangisidir|kacinci|baskenti|anlat|acikla|soyle|hesapla|fark ne|ne demek|biliyor musun|sence|acaba|mi|mu|misin|musun|midir|mudur|miyiz|muyuz|what|who|why|where|when|how|which|capital|explain|tell me|define|calculate|plus|minus|times|divided|meaning|weather|hava)\b/.test(
     norm
   );
+}
+
+/** Football / this-game vocabulary (diacritics stripped). */
+const GAME_TOPIC_RX =
+  /\b(mac|maci|macta|skor|skoru|gol|golu|goller|sut|pas|ofsayt|faul|penalti|korner|kart|sari|kirmizi|hakem|kaleci|defans|forvet|orta saha|takim|takimi|takimin|kadro|oyuncu|oyuncular|futbolcu|dakika|devre|uzatma|top|kale|taktik|dizilis|formasyon|yorgun|kondisyon|degisiklik|transfer|forma|tribun|taraftar|seyirci|replay|tekrar|match|score|goal|goals|shot|shots|pass|offside|foul|penalty|corner|card|referee|keeper|goalkeeper|defender|striker|midfield|team|squad|lineup|player|players|minute|half|ball|tactic|tactics|formation|tired|stamina|substitute|sub|kit|fans|crowd|football|soccer)\b/;
+/** Words that mean the user is talking to the assistant / coach box. */
+const ADDRESS_RX = /\b(hocam|hoca|koc|koc bey|asistan|yapay zeka|hey|merhaba|selam|coach|assistant|boss|hello|hi)\b/;
+
+/**
+ * Open-mic gate: answer only questions, talk about this game / football / its players, or speech clearly
+ * addressed to the assistant. Everything else (room chatter, TV, singing along) is ignored without an AI call.
+ */
+function isRelevantForAssistant(rawText: string, norm: string, ctx: LiveMatchAiContext, addressedPlayer: boolean): boolean {
+  if (addressedPlayer) return true;
+  if (isGeneralQuestionUtterance(rawText, norm)) return true;
+  if (GAME_TOPIC_RX.test(norm) || ADDRESS_RX.test(norm)) return true;
+  const names = [ctx.homeTeamName, ctx.awayTeamName];
+  for (const e of ctx.allEntities ?? []) names.push(e.profile.lastName, e.profile.firstName);
+  return names.some((n) => {
+    const t = stripDiacritics(n || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.length >= 3 && ` ${norm.replace(/\s+/g, ' ')} `.includes(` ${t} `);
+  });
+}
+
+/** Compact squad list for the AI prompt (both teams), so it can answer "who is our number 9?" style questions. */
+function buildSquadSummary(ctx: LiveMatchAiContext): string {
+  const all = ctx.allEntities ?? [];
+  const side = (team: 'home' | 'away', name: string) =>
+    `${name}: ` +
+    all
+      .filter((e) => e.teamSide === team)
+      .map((e) => {
+        const p = e.profile;
+        return `#${p.appearance.shirtNumber} ${p.fullName} ${e.slot.role} age ${p.age} ${p.nationality} ${p.appearance.heightCm}cm stamina ${Math.round(e.stamina)}%`;
+      })
+      .join('; ');
+  return all.length ? `${side('home', ctx.homeTeamName)}. ${side('away', ctx.awayTeamName)}.` : '';
 }
 
 function detectSpokenLanguage(rawText: string, fallback: VoiceLanguage): VoiceLanguage {
@@ -603,12 +642,13 @@ export class VoiceCoachSystem {
         (parsedFast.cmd.targetPlayerId
           ? homeEntities.find((e) => e.profile.id === parsedFast.cmd.targetPlayerId) || null
           : null) || null;
+      if (!isRelevantForAssistant(cleaned, norm, matchCtx, addressedPlayer !== null)) return;
       const outfield = homeEntities.filter((e) => e.slot.role !== 'GK');
       const tiredest = [...outfield].sort((a, b) => a.stamina - b.stamina)[0];
       const fatigueInfo = tiredest
         ? `, most tired starter #${tiredest.profile.appearance.shirtNumber} ${tiredest.profile.lastName} (${Math.round(tiredest.stamina)}% stamina)`
         : '';
-      const matchSummary = `${matchCtx.homeTeamName} ${matchCtx.homeScore}-${matchCtx.awayScore} ${matchCtx.awayTeamName}, minute ${matchCtx.matchMinute}/90, formation ${matchCtx.formation}, possession ${matchCtx.homePossessionPct}%, shots ${matchCtx.homeShots}-${matchCtx.awayShots}${fatigueInfo}`;
+      const matchSummary = `${matchCtx.homeTeamName} ${matchCtx.homeScore}-${matchCtx.awayScore} ${matchCtx.awayTeamName}, minute ${matchCtx.matchMinute}/90, formation ${matchCtx.formation}, possession ${matchCtx.homePossessionPct}%, shots ${matchCtx.homeShots}-${matchCtx.awayShots}${fatigueInfo}. Squads (the user coaches ${matchCtx.homeTeamName}) — ${buildSquadSummary(matchCtx)}`;
 
       this.hudCallbacks.onTtsSpoken(
         '…',

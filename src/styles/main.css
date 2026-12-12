@@ -1801,3 +1801,32 @@ input[type='color'] {
   color: #020617;
   font-weight: 800;
 }
+
+/* Instant replay banner (ReplaySystem) */
+#replay-banner {
+  position: fixed;
+  top: 84px;
+  left: 24px;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: rgba(190, 18, 60, 0.88);
+  color: #fff;
+  font: 800 20px/1 'Inter', system-ui, sans-serif;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+#replay-banner.visible { display: flex; }
+#replay-banner small { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; opacity: 0.8; }
+#replay-banner .replay-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  animation: replay-blink 1s steps(2, start) infinite;
+}
+@keyframes replay-blink { to { visibility: hidden; } }

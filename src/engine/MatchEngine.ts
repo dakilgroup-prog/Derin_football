@@ -18,6 +18,7 @@ import {
 } from '../rendering/StadiumRenderer';
 import { AnimClipName, AthleteModelManager, SpawnedAthlete } from '../rendering/AthleteModelManager';
 import { BallPhysics } from './BallPhysics';
+import { ReplaySystem } from './ReplaySystem';
 import { computeDynamicWorldAnchor, FormationSlot, getFormationSlots } from './Formations';
 import { FrameInputActions } from './InputController';
 import { MatchSoundEngine } from '../audio/MatchSoundEngine';
@@ -121,6 +122,10 @@ export class MatchEngine {
   public isPaused = false;
   public isFinished = false;
   public celebrationTimer = 0;
+  /** Instant replay recorder/player (V key, and automatically after every goal). */
+  public replay!: ReplaySystem;
+  /** Recorder time of the last goal, replayed once the celebration ends. */
+  private goalReplayAt: number | null = null;
 
   public homePossessionTime = 1;
   public awayPossessionTime = 1;
@@ -149,9 +154,18 @@ export class MatchEngine {
   private offsideCooldown = 0;
   private vanishingSprayTimer = 0;
   private bufferedShootTimer = 0;
+  /** Human shot height (single press = low, double press = high) waiting for the next home shot. */
+  private humanShotHeight: 'low' | 'high' | null = null;
+  private humanShotHeightUntil = 0;
   private dribbleCarrierId: string | null = null;
   private dribbleCarrierExpires = 0;
   private dribbleContestTimer = 0;
+  /** One save-or-beaten roll per keeper per shot, so a shot is not re-rolled every frame. */
+  private gkShotRolls = new Map<string, { until: number; saved: boolean }>();
+  /** Per-player smoothed speed used only to choose locomotion clips and their tempo. */
+  private animSpeedSmooth = new WeakMap<MatchPlayerEntity, number>();
+  /** Set while a penalty kick is travelling; keeperReadIt = the keeper dived the right way. */
+  private penaltyShot: { until: number; keeperReadIt: boolean } | null = null;
   private bufferedPassKind: 'ground' | 'through' | 'lofted' | null = null;
   private bufferedPassTimer = 0;
 
@@ -172,6 +186,26 @@ export class MatchEngine {
       this.sound.triggerCrowdReaction('gasp');
       this.stadium.triggerCrowdEvent('NEAR_MISS', this.ball.lastTouchTeam || 'home');
     });
+    this.replay = this.createReplay();
+  }
+
+  private createReplay(): ReplaySystem {
+    return new ReplaySystem(
+      () => [...this.entities.map((e) => e.athlete), ...this.officials.map((o) => o.athlete)],
+      this.ball.mesh,
+      this.ball.shadowBlob,
+      this.stadium.camera
+    );
+  }
+
+  /** Replays the last 8 seconds (V key / REPLAY button). Returns false if not possible right now. */
+  public requestReplay(): boolean {
+    if (this.isPaused || this.isFinished || this.replay.isActive || this.celebrationTimer > 0) return false;
+    return this.replay.start(this.replay.now - 8, this.replay.now, 0.8);
+  }
+
+  public skipReplay(): void {
+    this.replay.skip();
   }
 
   public clearEntities(): void {
@@ -185,6 +219,8 @@ export class MatchEngine {
       off.athlete.dispose();
     }
     this.officials = [];
+    this.replay = this.createReplay(); // drop frames that point at the disposed athletes
+    this.goalReplayAt = null;
   }
 
   public startMatch(
@@ -606,6 +642,27 @@ export class MatchEngine {
     return responder;
   }
 
+  /**
+   * Probability that the keeper keeps out a shot that reached him. Corners, pace, height and the
+   * distance he must cover make it harder; his reflexes/diving/handling make it easier.
+   */
+  private computeSaveChance(gk: MatchPlayerEntity, speed: number): number {
+    const a = gk.profile.attributes;
+    if (this.penaltyShot && this.matchSecondsElapsed < this.penaltyShot.until) {
+      return this.penaltyShot.keeperReadIt ? 0.36 + (a.diving - 75) * 0.004 : 0.04;
+    }
+    const ball = this.ball;
+    const gkSkill = (a.reflexes + a.diving + a.handling) / 3;
+    const cornerness = Math.min(1, Math.abs(ball.position.z) / (GOAL_WIDTH / 2));
+    const lateral = Math.abs(ball.position.z - gk.position.z);
+    let p = 0.8 + (gkSkill - 75) * 0.006;
+    p -= cornerness * cornerness * 0.32;
+    p -= Math.max(0, speed - 17) * 0.018;
+    if (ball.position.y > 1.75) p -= 0.08;
+    p -= Math.max(0, lateral - 0.6) * 0.06;
+    return Math.max(0.1, Math.min(0.93, p));
+  }
+
   private isBallLockedByKeeper(): boolean {
     return this.entities.some((e) => e.slot.role === 'GK' && e.gkPhase !== 'READY');
   }
@@ -791,6 +848,12 @@ export class MatchEngine {
       return;
     }
 
+    // Instant replay owns the frame: the simulation is frozen, recorded frames are drawn instead.
+    if (this.replay.step(dt)) {
+      this.stadium.updateAndRender(dt, this.ball.position);
+      return;
+    }
+
     if (this.celebrationTimer > 0) {
       this.syncBallCarrierNameLabels(null);
       this.celebrationTimer -= dt;
@@ -798,12 +861,19 @@ export class MatchEngine {
         e.athlete.update(dt, this.ball.position);
       }
       if (this.celebrationTimer <= 0) {
-        this.resetForKickoff(this.ball.lastTouchTeam === 'home' ? 'away' : 'home', true);
+        const kickoffSide = this.ball.lastTouchTeam === 'home' ? 'away' : 'home';
+        const goalAt = this.goalReplayAt;
+        this.goalReplayAt = null;
+        // slow-motion replay of the build-up and the goal, then the kickoff
+        const replaying =
+          goalAt !== null && this.replay.start(goalAt - 6, goalAt + 1.3, 0.65, () => this.resetForKickoff(kickoffSide, true));
+        if (!replaying) this.resetForKickoff(kickoffSide, true);
       }
       for (const off of this.officials) {
         off.athlete.update(dt, this.ball.position);
       }
       this.stadium.updateCamera(dt, this.settings.cameraMode, this.ball.position, null);
+      if (!this.replay.isActive) this.replay.record(dt);
       this.stadium.updateAndRender(dt, this.ball.position);
       return;
     }
@@ -852,6 +922,7 @@ export class MatchEngine {
         heroEnt ? heroEnt.position : spRef.spot,
         heroEnt ? heroEnt.facingYaw : 0
       );
+      this.replay.record(dt);
       this.stadium.updateAndRender(dt, this.ball.position);
       return;
     }
@@ -917,6 +988,8 @@ export class MatchEngine {
 
     if (input.shootTriggered) {
       this.bufferedShootTimer = 0.75;
+      this.humanShotHeight = input.shootHigh ? 'high' : 'low';
+      this.humanShotHeightUntil = this.matchSecondsElapsed + 2.6;
       this.bufferedPassTimer = 0;
       this.bufferedPassKind = null;
 
@@ -1034,6 +1107,7 @@ export class MatchEngine {
       focusEnt ? focusEnt.position : null,
       focusEnt ? focusEnt.facingYaw : 0
     );
+    this.replay.record(dt);
     this.stadium.updateAndRender(dt, this.ball.position);
   }
 
@@ -1209,10 +1283,17 @@ export class MatchEngine {
       this.cushionMidAirTrapToFeet(ent);
     } else if (!keeperLocked && ent.actionCooldown <= 0 && this.ball.position.y <= 0.58) {
       const opponentHasBall = this.ball.lastTouchTeam !== null && this.ball.lastTouchTeam !== ent.teamSide;
-      if (opponentHasBall && distToBall <= 0.74) {
-        // Lunging boot reach during standing tackle
+      // The dribble carrier keeps the ball ~0.5-0.9 m ahead (close control), so he must be able to decide
+      // (pass / take on) at that range too; with the old 0.50 m gate he rarely could and just circled.
+      const isMyDribble = this.dribbleCarrierId === ent.profile.id && distToBall <= 1.0;
+      const opponentCarrier = opponentHasBall ? this.findCurrentBallCarrier(ent.teamSide === 'home' ? 'away' : 'home') : null;
+      if (opponentHasBall && distToBall <= 0.74 && opponentCarrier) {
+        // Lunging boot reach during standing tackle (only when an opponent really has the ball)
         this.attemptStandingTackle(ent);
-      } else if (!opponentHasBall && distToBall <= 0.50) {
+      } else if (opponentHasBall && !opponentCarrier && distToBall <= 0.5) {
+        // Loose ball last touched by the opponent: just collect it, no tackle
+        this.evaluateAiOnBallAction(ent, attackDir);
+      } else if (!opponentHasBall && (distToBall <= 0.50 || isMyDribble)) {
         // True physical boot-on-ball contact (0.34m foot reach + 0.14m ball radius = ~0.48..0.50m — NEVER half a meter away!)
         this.evaluateAiOnBallAction(ent, attackDir);
       }
@@ -1317,8 +1398,19 @@ export class MatchEngine {
       );
     }
 
-    // Within 3.8m of a low ball, primary ball winner tracks exact live ball position every frame right onto his boots!
-    if (!keeperLocked && (isClosestOnTeam || ballHeadingTowardMe) && !aerialIntercept && distToBall < 3.8) {
+    // The dribble carrier runs where he is going (the ball is kept in front of him by close control).
+    // Chasing the ball here closed a loop (facing -> ball spot -> target -> facing) that made him spin.
+    if (!keeperLocked && this.dribbleCarrierId === ent.profile.id && distToBall < 1.9) {
+      const sp = Math.hypot(ent.velocity.x, ent.velocity.z);
+      const dirX = sp > 1.0 ? ent.velocity.x / sp : attackDir;
+      const dirZ = sp > 1.0 ? ent.velocity.z / sp : 0;
+      ent.targetPos.set(
+        Math.max(-PITCH_LENGTH / 2 + 0.8, Math.min(PITCH_LENGTH / 2 - 0.8, ent.position.x + dirX * 2.2)),
+        0,
+        Math.max(-PITCH_WIDTH / 2 + 0.8, Math.min(PITCH_WIDTH / 2 - 0.8, ent.position.z + dirZ * 2.2))
+      );
+    } else if (!keeperLocked && (isClosestOnTeam || ballHeadingTowardMe) && !aerialIntercept && distToBall < 3.8) {
+      // Within 3.8m of a low ball, primary ball winner tracks exact live ball position every frame right onto his boots!
       const microLead = Math.min(0.10, distToBall * 0.035);
       ent.targetPos.set(
         Math.max(-PITCH_LENGTH / 2 + 0.8, Math.min(PITCH_LENGTH / 2 - 0.8, this.ball.position.x + this.ball.velocity.x * microLead)),
@@ -1652,6 +1744,19 @@ export class MatchEngine {
     }
 
     if (gk.gkPhase === 'GOALKICK_SETUP') {
+      // Walk/jog to the run-up spot behind the placed ball first (never snap: that read as teleporting).
+      const setupX = ball.position.x - attackDir * 2.35;
+      const setupZ = ball.position.z - attackDir * 0.42;
+      const toSetupX = setupX - gk.position.x;
+      const toSetupZ = setupZ - gk.position.z;
+      const toSetup = Math.hypot(toSetupX, toSetupZ);
+      if (toSetup > 0.3) {
+        const walkSpd = Math.min(6.2, Math.max(1.6, toSetup * 2.2));
+        gk.velocity.set((toSetupX / toSetup) * walkSpd, 0, (toSetupZ / toSetup) * walkSpd);
+        gk.gkPhaseTimer = Math.max(gk.gkPhaseTimer, 0.42);
+        this.integrateEntityMotion(gk, dt, true);
+        return;
+      }
       gk.gkPhaseTimer -= dt;
       gk.velocity.set(0, 0, 0);
       gk.facingYaw = Math.atan2(ball.position.x - gk.position.x, ball.position.z - gk.position.z);
@@ -1816,22 +1921,39 @@ export class MatchEngine {
       curClip === 'DiveRight' ||
       curClip === 'KeeperDiveLowLeft' ||
       curClip === 'KeeperDiveLowRight';
-    const divingBonus = isLateralDive ? 0.88 : 0;
+    // Physical reach: ~1.35 m standing, ~2.3 m at full lateral stretch (was ~1.7 / ~2.6 m, which covered
+    // the whole 7.32 m goal mouth together with the instant positioning).
+    const divingBonus = isLateralDive ? 0.95 : 0;
     const highReach =
       curClip === 'KeeperJumpHigh' || curClip === 'DiveLeft' || curClip === 'DiveRight'
         ? GOAL_HEIGHT + 0.68
         : GOAL_HEIGHT + 0.32;
-    const saveReach = 1.24 + (gk.profile.attributes.diving / 100) * 0.72 + divingBonus;
+    const saveReach = 1.0 + (gk.profile.attributes.diving / 100) * 0.5 + divingBonus;
     const horizDist = Math.hypot(gk.position.x - ball.position.x, gk.position.z - ball.position.z);
+    const incomingNow = ball.velocity.length();
+    // A real shot from the opponents (not a loose ball, back-pass or the keeper's own kick).
+    const isRealShot =
+      !looseRush && ball.lastTouchTeam !== null && ball.lastTouchTeam !== gk.teamSide && incomingNow >= 9;
 
     // Triple-guarded Save / Catch check: GK NEVER re-catches his own kick or a ball travelling upfield away from goal!
-    const canInterceptIncoming =
+    let canInterceptIncoming =
       gk.gkKickImmunity <= 0 &&
       ball.lastTouchPlayerId !== gk.profile.id &&
       (speedTowardGoal > -0.65 || looseRush) &&
       horizDist < (looseRush && !isPerformingSaveClip ? Math.max(1.05, saveReach * 0.8) : saveReach) &&
+      // a shot is only met when it actually arrives at the keeper (no catching it from 2 m in front)
+      (!isRealShot || Math.abs(ball.position.x - gk.position.x) < 1.1) &&
       ball.position.y < highReach &&
       (gk.actionCooldown <= 0 || isPerformingSaveClip || looseRush);
+
+    if (canInterceptIncoming && isRealShot) {
+      let roll = this.gkShotRolls.get(gk.profile.id);
+      if (!roll || this.matchSecondsElapsed > roll.until) {
+        roll = { until: this.matchSecondsElapsed + 1.1, saved: Math.random() < this.computeSaveChance(gk, incomingNow) };
+        this.gkShotRolls.set(gk.profile.id, roll);
+      }
+      if (!roll.saved) canInterceptIncoming = false; // beaten: the dive is there, the ball goes past him
+    }
 
     if (canInterceptIncoming) {
       const incomingSpeed = ball.velocity.length();
@@ -1988,6 +2110,20 @@ export class MatchEngine {
       return;
     }
 
+    // Under close pressure: release the ball to a free teammate, or take the defender on. Never hold and turn.
+    if (nearestDefDist < 2.2) {
+      const receiver = this.pickBestTeammateForPass(ent, new THREE.Vector3(attackDir, 0, 0), false);
+      const passFirst = Math.random() < 0.62 + habits.passVsDribble * 0.25 - (ent.profile.attributes.dribbling - 70) * 0.006;
+      if (receiver && passFirst) {
+        // a defender standing in the passing lane -> chip it over him instead of passing into his feet
+        const laneOpen = this.isPassLaneOpen(ent, receiver);
+        this.executePass(ent, receiver, laneOpen ? 'ground' : 'lofted', new THREE.Vector3(attackDir, 0, 0));
+        return;
+      }
+      this.executeTakeOn(ent, attackDir);
+      return;
+    }
+
     // Pass vs Dribble advance check (includes long flighted switches & chipped aerial balls for header duels!)
     const tempoBias = ent.teamSide === 'home' ? this.coachedTempoBonus : 0;
     const passDesire =
@@ -2021,6 +2157,56 @@ export class MatchEngine {
     this.executeDribbleTouch(ent);
   }
 
+  /** True when no opponent stands within ~1.4 m of the straight passing line. */
+  private isPassLaneOpen(from: MatchPlayerEntity, to: MatchPlayerEntity): boolean {
+    const ax = from.position.x, az = from.position.z;
+    const bx = to.position.x - ax, bz = to.position.z - az;
+    const len2 = bx * bx + bz * bz || 1;
+    for (const o of this.entities) {
+      if (o.teamSide === from.teamSide) continue;
+      const t = ((o.position.x - ax) * bx + (o.position.z - az) * bz) / len2;
+      if (t < 0.08 || t > 0.95) continue;
+      if (Math.hypot(ax + bx * t - o.position.x, az + bz * t - o.position.z) < 1.4) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Take-on: knock the ball diagonally past the nearest defender (away from his side, still toward goal)
+   * and accelerate after it. The defender then has to turn, or the duel resolver settles it.
+   */
+  private executeTakeOn(ent: MatchPlayerEntity, attackDir: 1 | -1): void {
+    let def: MatchPlayerEntity | null = null;
+    let best = Infinity;
+    for (const o of this.entities) {
+      if (o.teamSide === ent.teamSide) continue;
+      const d = Math.hypot(o.position.x - ent.position.x, o.position.z - ent.position.z);
+      if (d < best) { best = d; def = o; }
+    }
+    const oppGoalX = attackDir * (PITCH_LENGTH / 2);
+    let gx = oppGoalX - ent.position.x, gz = -ent.position.z * 0.35;
+    const gl = Math.hypot(gx, gz) || 1;
+    gx /= gl; gz /= gl;
+    let dirX = gx, dirZ = gz;
+    if (def) {
+      // side of the goal line the defender is on -> go the other way, 45° off the goal direction
+      const side = (def.position.x - ent.position.x) * -gz + (def.position.z - ent.position.z) * gx;
+      const s = side > 0 ? -1 : 1;
+      dirX = gx * 0.7 + -gz * s * 0.7;
+      dirZ = gz * 0.7 + gx * s * 0.7;
+      // keep it on the pitch
+      if (Math.abs(ent.position.z + dirZ * 6) > PITCH_WIDTH / 2 - 1.5) { dirX = gx; dirZ = gz; }
+      const dl = Math.hypot(dirX, dirZ) || 1;
+      dirX /= dl; dirZ /= dl;
+    }
+    const burst = 5.6 + (ent.profile.attributes.dribbling / 100) * 2.0 + (ent.profile.attributes.acceleration / 100) * 0.8;
+    ent.velocity.x = dirX * burst;
+    ent.velocity.z = dirZ * burst;
+    ent.facingYaw = Math.atan2(dirX, dirZ);
+    this.executeDribbleTouch(ent);
+    ent.actionCooldown = 0.45; // commit to the move for a moment instead of re-deciding every touch
+  }
+
   private executeDribbleTouch(ent: MatchPlayerEntity): void {
     const forward = new THREE.Vector3(Math.sin(ent.facingYaw), 0, Math.cos(ent.facingYaw));
 
@@ -2029,6 +2215,7 @@ export class MatchEngine {
     this.ball.velocity.x = ent.velocity.x + forward.x * 0.9;
     this.ball.velocity.z = ent.velocity.z + forward.z * 0.9;
     this.ball.velocity.y = Math.min(this.ball.velocity.y, 0.2);
+    if (this.dribbleCarrierId !== ent.profile.id) this.dribbleContestTimer = 0; // new carrier, fresh duel clock
     this.dribbleCarrierId = ent.profile.id;
     this.dribbleCarrierExpires = this.matchSecondsElapsed + 0.6;
     ent.actionCooldown = 0.20;
@@ -2045,6 +2232,7 @@ export class MatchEngine {
     const ball = this.ball;
     const release = () => {
       this.dribbleCarrierId = null;
+      this.dribbleContestTimer = 0;
     };
     if (
       !carrier ||
@@ -2084,7 +2272,7 @@ export class MatchEngine {
     // carrier and the defender never keep circling around each other with the ball stuck between them.
     if (contested && contester) {
       this.dribbleContestTimer += dt;
-      if (this.dribbleContestTimer > 0.75) {
+      if (this.dribbleContestTimer > 0.55) {
         this.dribbleContestTimer = 0;
         this.resolveDribbleDuel(carrier, contester);
         return;
@@ -2112,9 +2300,9 @@ export class MatchEngine {
     // Rolling spin so the ball visibly rotates as it is carried
     ball.spin.set(carrier.velocity.z * 3.2, 0, -carrier.velocity.x * 3.2);
 
-    if (!contested) {
-      this.dribbleCarrierExpires = this.matchSecondsElapsed + 0.45;
-    }
+    // Keep control alive while contested too: otherwise it lapsed (0.45 s) before the duel clock (0.55 s)
+    // could settle the contest, the ball went loose and carrier + defender circled it.
+    this.dribbleCarrierExpires = this.matchSecondsElapsed + 0.45;
   }
 
   /** Decides a prolonged 1v1 ball duel: either the dribbler breaks clear or the defender steals the ball. */
@@ -2275,6 +2463,16 @@ export class MatchEngine {
     }
   }
 
+  /** Vertical launch speed so a shot at horizontal speed v crosses the goal line at height h (quadratic air drag 0.018, as in BallPhysics). */
+  private loftForHeightAtGoal(target: THREE.Vector3, v: number, h: number): number {
+    const k = 0.018;
+    const D = Math.hypot(target.x - this.ball.position.x, target.z - this.ball.position.z);
+    const t = (Math.exp(k * D) - 1) / (k * v);
+    const decay = Math.log(1 + k * v * t) / (k * v); // integral of the drag-slowed vertical speed
+    const vy = (h - this.ball.position.y + 0.5 * 9.81 * t * t) / decay;
+    return THREE.MathUtils.clamp(vy, 1.2, 11);
+  }
+
   private executeShot(shooter: MatchPlayerEntity, power01: number, aimHint?: THREE.Vector3): void {
     const attrs = shooter.profile.attributes;
     const attackDir: 1 | -1 = shooter.teamSide === 'home' ? 1 : -1;
@@ -2295,10 +2493,24 @@ export class MatchEngine {
 
     const maxShotSpeed = 21 + (attrs.shotPower / 100) * 13.5;
     const speed = maxShotSpeed * (0.58 + power01 * 0.42);
+    // Human shots: the player chose the height (single press = low, double press = high)
+    let chosenHeight: 'low' | 'high' | null = null;
+    if (shooter.teamSide === 'home' && this.humanShotHeight && this.matchSecondsElapsed <= this.humanShotHeightUntil) {
+      chosenHeight = this.humanShotHeight;
+    }
+    this.humanShotHeight = null;
+
     // Rich vertical shot variety: downward half-volleys, low grass-skimming daisy-cutters, driven mid-height shots, and rising top-corner blasts!
     let loftY: number;
     const shotProfileRoll = Math.random();
-    if (this.ball.position.y > 0.42 && shotProfileRoll < 0.65) {
+    if (chosenHeight === 'low') {
+      // Low driven shot along the grass
+      loftY = this.ball.position.y > 0.42 ? -1.2 + Math.random() * 0.8 : 0.12 + Math.random() * 0.42;
+    } else if (chosenHeight === 'high') {
+      // Rising shot aimed under the crossbar (2.44 m); poor finishers under pressure can sky it
+      const targetH = 1.75 + Math.random() * 0.45 + (Math.random() - 0.3) * 1.6 * errScale;
+      loftY = this.loftForHeightAtGoal(target, speed, targetH);
+    } else if (this.ball.position.y > 0.42 && shotProfileRoll < 0.65) {
       // Smash airborne/bouncing volley downwards toward the turf/bottom corner!
       loftY = -1.8 + Math.random() * 1.6;
     } else if (shotProfileRoll < 0.38 || power01 < 0.36) {
@@ -2360,7 +2572,8 @@ export class MatchEngine {
 
   private attemptStandingTackle(defender: MatchPlayerEntity): void {
     defender.athlete.setClip('Tackle', 1.25, true);
-    defender.actionCooldown = 0.55;
+    // a real tackle takes time to recover from; 0.55 s let each defender lunge ~2x per second (foul spam)
+    defender.actionCooldown = 1.1 + Math.random() * 0.5;
 
     const carrier = this.findCurrentBallCarrier(defender.teamSide === 'home' ? 'away' : 'home');
     const tackleScore =
@@ -2420,8 +2633,10 @@ export class MatchEngine {
       const ownGoalX = (defender.teamSide === 'home' ? -1 : 1) * (PITCH_LENGTH / 2);
       const inOwnPenaltyBox =
         Math.abs(carrier.position.x - ownGoalX) <= 16.45 && Math.abs(carrier.position.z) <= 20.1;
-      let foulChance = fromBehind ? 0.44 : 0.25;
-      if (inOwnPenaltyBox) foulChance *= 0.72;
+      // Good tacklers rarely foul; a missed tackle from behind is the risky one.
+      const tacklingSkill = defender.profile.attributes.tackling / 100;
+      let foulChance = (fromBehind ? 0.3 : 0.11) * (1.3 - tacklingSkill * 0.7);
+      if (inOwnPenaltyBox) foulChance *= 0.6;
 
       if (this.foulCooldown <= 0 && Math.random() < foulChance) {
         this.startFoulOrPenaltyScene(defender, carrier, inOwnPenaltyBox, fromBehind);
@@ -2590,6 +2805,12 @@ export class MatchEngine {
     const isBallCarrier =
       !isGK && this.ball.lastTouchPlayerId === ent.profile.id && distToBall < 1.05;
     const activeCloseJockey = !isGK && defendingClose && speed >= 0.28 && speed < 2.65;
+    // Sticky carrier flag + smoothed speed for clip choice: every touch swung the speed ~7 -> ~2 m/s and the
+    // ball's lead crossed the 1.05 m test, so the clip and its tempo flickered (Dribble/Jog/Sprint) each touch.
+    const carrying = !isGK && (isBallCarrier || this.dribbleCarrierId === ent.profile.id);
+    const prevAnimSpeed = this.animSpeedSmooth.get(ent) ?? speed;
+    const animSpeed = prevAnimSpeed + (speed - prevAnimSpeed) * Math.min(1, dt * (carrying ? 4 : 8));
+    this.animSpeedSmooth.set(ent, animSpeed);
 
     // Stand facing the ball when stationary or moving very slowly (<= 0.85 m/s), when GK, or when 1v1 jockeying the ball carrier;
     // when walking/jogging > 0.85 m/s, align body upright with travel direction while head-tracking IK watches the ball!
@@ -2627,8 +2848,11 @@ export class MatchEngine {
         } else {
           ent.athlete.setClip('KeeperReady', distToBall < 26 ? 1.18 : 0.96, false);
         }
-      } else if (isBallCarrier && speed > 1.35) {
-        ent.athlete.setClip('Dribble', Math.max(0.92, speed / 3.85), false);
+      } else if (carrying && animSpeed > 6.3) {
+        // running with the ball at pace: a sprint stride looks right; a close-control clip at 2x speed did not
+        ent.athlete.setClip('Sprint', Math.max(0.96, Math.min(1.5, animSpeed / 4.85)), false);
+      } else if (carrying && animSpeed > 1.0) {
+        ent.athlete.setClip('Dribble', Math.max(0.9, Math.min(1.35, animSpeed / 3.85)), false);
       } else if (speed >= 5.0) {
         ent.athlete.setClip('Sprint', Math.max(0.96, speed / 4.85), false);
       } else if (activeCloseJockey) {
@@ -2699,10 +2923,18 @@ export class MatchEngine {
                 const vt = rvx * tx + rvz * tz;
                 const slideSign = Math.abs(vt) > 0.15 ? Math.sign(vt) : i % 2 === 0 ? 1 : -1;
                 const slideImpulse = 1.15 * slideSign;
-                a.velocity.x -= tx * slideImpulse;
-                a.velocity.z -= tz * slideImpulse;
-                b.velocity.x += tx * slideImpulse;
-                b.velocity.z += tz * slideImpulse;
+                // The dribble carrier is not slid sideways: that rotated his heading every contact and,
+                // with the ball following his heading, made him spin on the spot.
+                const aFree = a.profile.id !== this.dribbleCarrierId;
+                const bFree = b.profile.id !== this.dribbleCarrierId;
+                if (aFree) {
+                  a.velocity.x -= tx * slideImpulse * (bFree ? 1 : 2);
+                  a.velocity.z -= tz * slideImpulse * (bFree ? 1 : 2);
+                }
+                if (bFree) {
+                  b.velocity.x += tx * slideImpulse * (aFree ? 1 : 2);
+                  b.velocity.z += tz * slideImpulse * (aFree ? 1 : 2);
+                }
               }
             }
           }
@@ -2939,7 +3171,7 @@ export class MatchEngine {
     fromBehind: boolean
   ): void {
     this.pendingOffside = null;
-    this.foulCooldown = 14.0;
+    this.foulCooldown = 22.0; // at most one foul per ~22 s of play (was 14 s)
     const awardedSide = victim.teamSide;
     const defendingSide = culprit.teamSide;
     const attackDir: 1 | -1 = awardedSide === 'home' ? 1 : -1;
@@ -3696,7 +3928,9 @@ export class MatchEngine {
         const dz = destZ - ent.position.z;
         const dist = Math.hypot(dx, dz);
 
-        if (dist > 0.16 && goalLineBounce === 0) {
+        // Walk to the spot first. The penalty keeper's bounce keeps dist > 0 forever, so it must not
+        // disable walking (it used to, which snapped the keeper onto the line every frame).
+        if (dist > (goalLineBounce !== 0 ? 0.6 : 0.16)) {
           const moveSpd = Math.min(8.2, Math.max(2.6, dist * 3.8));
           ent.position.x += (dx / dist) * Math.min(dist, moveSpd * dt);
           ent.position.z += (dz / dist) * Math.min(dist, moveSpd * dt);
@@ -3705,7 +3939,13 @@ export class MatchEngine {
           ent.athlete.root.rotation.y = ent.facingYaw;
           ent.athlete.setClip(moveSpd > 5.0 ? 'Sprint' : 'Jog', 1.1, false);
         } else {
-          ent.position.set(destX, 0, destZ);
+          if (goalLineBounce !== 0) {
+            // follow the side-to-side bounce smoothly instead of jumping onto it
+            const k = Math.min(1, dt * 9);
+            ent.position.set(ent.position.x + dx * k, 0, ent.position.z + dz * k);
+          } else {
+            ent.position.set(destX, 0, destZ);
+          }
           ent.velocity.set(0, 0, 0);
           ent.athlete.root.position.copy(ent.position);
           ent.facingYaw = tgt.yaw;
@@ -3853,6 +4093,8 @@ export class MatchEngine {
         );
         if (defGk) {
           const readRight = Math.random() < 0.65;
+          // a centre penalty beats a diving keeper; otherwise he has a chance only if he went the right way
+          this.penaltyShot = { until: this.matchSecondsElapsed + 1.6, keeperReadIt: cornerSign !== 0 && readRight };
           const gkDiveZSign =
             cornerSign !== 0
               ? readRight
@@ -3998,6 +4240,7 @@ export class MatchEngine {
       }
 
       this.celebrationTimer = 3.0;
+      this.goalReplayAt = this.replay.now;
       return;
     }
 
@@ -4044,12 +4287,8 @@ export class MatchEngine {
               ent.athlete.root.position.copy(ent.position);
             }
           }
-          gk.position.set(spotX + ev.endSign * 2.35, 0, spotZ + ev.endSign * 0.42);
+          // GK walks to the run-up spot in GOALKICK_SETUP (stepGoalkeeperAi) instead of being placed there.
           gk.velocity.set(0, 0, 0);
-          gk.facingYaw = Math.atan2(-ev.endSign, 0);
-          gk.athlete.root.position.copy(gk.position);
-          gk.athlete.root.rotation.y = gk.facingYaw;
-          gk.athlete.setClip('KeeperReady', 1.0, false);
           gk.gkPhase = 'GOALKICK_SETUP';
           gk.gkPhaseTimer = 0.42;
           this.ball.recordTouch(gk.profile.id, restartSide);

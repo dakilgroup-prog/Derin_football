@@ -17,8 +17,12 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
     - Eski 191 kayıt değişmedi.
   - Kaynak ve lisans bilgisi: `public/assets/heads/CREDITS.md`.
   - Araç: `scripts/facelm/` (Gemini'nin `scratch/facelm/detect.js` dosyasının yerini alıyor).
-- **Üstlenilen dosyalar:** yok
-- **Commit edilmemiş:** yok (yüz fotoğrafları kullanıcı onayıyla commit'lendi)
+  - 8 maddelik liste uygulandı (commit edilmedi, oyunda denenmedi; yalnızca `tsc` temiz): top sürenin baskı altında pas/çalım kararı, kaleci kurtarma olasılığı ve ışınlanma düzeltmeleri, top sürme animasyonu yumuşatma, yakın plan kamerası 5 m orta plan, faul oranı düşürüldü, sentez tezahüratlar (`CrowdChantSynth`), replay (`ReplaySystem`, `V` tuşu), PWA manifest ve Android ikonları.
+  - Kullanıcı denemesinden sonra: formalar baş aşağıydı (kit dokuları `flipY=true` idi, model glTF UV kullanıyor → `false`); tezahüratlar uğultunun ~14 dB altındaydı (seviye yükseltildi, limiter eklendi); şut tuşu tek basış = alçak, çift basış (260 ms) = yüksek şut.
+  - İkinci tur (commit'lendi): sesli asistan yalnızca sorulara, oyun/oyuncu konuşmasına ve kendisine hitaba yanıt veriyor, iki kadro bağlamda; 200 fotoğraf gözle tarandı, 108 oyuncunun saç/sakal/saç rengi düzeltildi; 18 boy ve 131 gerçek kilo Wikidata'dan, vücut yapısı BMI'dan; kafa gövde genişliğiyle büyümüyor; gerçek tezahürat kaydı oynatıcısı (`RecordedChantPlayer`) eklendi ama kayıt henüz yok.
+- **Üstlenilen dosyalar:**
+  - `public/assets/audio/chants/` (yeni: serbest lisanslı stadyum tezahürat kayıtları, `manifest.json`, `CREDITS.md`)
+- **Commit edilmemiş:** yok
 - **Kararlar:**
   - Kurallar yalnızca `.agents/rules/` altında; git kuralları yalnızca `AGENTS.md` §4'te.
   - Handoff yalnızca bu dosyada.
@@ -26,7 +30,11 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Git kimliği (genel): Ali Murat Erkorkmaz <alimurat@alimurat.com>.
   - Fotoğraf kimliği yalnızca dosya bilgisinden alınır (Wikipedia ana görseli, oyuncunun Commons kategorisi ya da ad ve soyadı geçen dosya adı); yüzden kimlik tahmini yapılmaz.
   - Yandan çekilmiş fotoğraflar reddedilir; bunlar yüz projeksiyonunu bozar.
-- **Sıradaki adım:** Kullanıcının 2026-12-12 tarihli 8 maddelik listesi (bkz. Backlog).
+  - MatchEngine deterministik değil, bu yüzden replay yeniden simülasyon değil kayıtlı anlık görüntülerdir.
+  - Tezahürat: gerçek kayıtlar (CC0/CC BY/CC BY-SA, kullanıcı seçimi: Türk + Avrupa karışık) `public/assets/audio/chants/` altına; yoksa sentez koro çalar. Kayıtlar -23 LUFS'a normalize edilir.
+  - Oyuncu görünümü kayıtlı oyundan değil koddaki veriden gelir (`storage.ts` yüklemede yeniler).
+  - `launch_fpo.cmd` hâlâ 127.0.0.1'e bağlı: telefona açmak (LAN, HTTPS tünel ya da yayın) kullanıcının kararını bekliyor.
+- **Sıradaki adım:** Tezahürat kayıtlarını eklemek (arama sürüyor). Sonra, kullanıcının dediği gibi, yüz ve vücut iyileştirmeleri (bkz. Backlog: fotoğraf kalitesi, kafa takibi). Telefona erişim yolu hâlâ seçilmedi; oyunda dokunmatik kontrol yok.
 
 ### Gemini
 - **Son oturum:** 2026-12-12 (Antigravity kaydına göre son komut `/compact`, 10:22)
@@ -53,6 +61,9 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
   6. Tezahürat yalnızca uğultu; seyirci şarkıları gibi sesler eklenmeli.
   7. REPLAY özelliği.
   8. Telefondan erişim: Android'de tek dokunuşla açılan ikon.
+- [ ] Telefon: oyuna dokunmatik kontrol yok; telefonda yalnızca izleme ve sesli koçluk (HTTPS gerekir) anlamlı.
+- [ ] `AthleteModelManager`: kafa takibi (top/kameraya bakma) hiç çalışmıyor; kemik `'mixamorig:Head'` adıyla aranıyor ama GLTFLoader adı `mixamorigHead` yapıyor.
+- [ ] Yüz fotoğrafı kalitesi (2026-12-12 gözle tarama): yandan/uzak/bulanık/aksesuarlı ya da aşırı kırpılmış fotoğraflar yüz dokusunu bozuyor. Örnekler: ws_017, 036 (yalnız gözler), 039, 052 (kulaklık), 057, 070, 072 (güneş gözlüğü), 123 (şapka), 151, 157, 162, 175 (şapka), 187, 188, 197.
 - [ ] 191 eski fotoğrafın kalite taraması (yandan, bulanık ya da küçük yüzler), `scripts/facelm` ile. Wikimedia istek sınırı yüzünden saatler sürebilir.
 - [ ] `npm run gen-models`, var olmayan `scripts/run_blender_export.py` dosyasını çağırıyor: düzelt ya da kaldır.
 - [ ] `scripts/bake_face_projection.py` içindeki sabit mutlak yolları script konumuna göre göreli yap.
@@ -61,6 +72,8 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-12 · Claude: Seçici sesli asistan, 200 oyuncunun saç/sakal/boy/kilo verisi, forma dokusu yönü, şut yüksekliği (tek/çift basış), kayıtlı tezahürat oynatıcısı.
+- 2026-12-12 · Claude: Kullanıcının 8 maddelik listesi (AI pas/çalım, kaleci, animasyon, kamera, faul, tezahürat, replay, PWA ikonları).
 - 2026-12-12 · Claude: 7 oyuncunun yüz fotoğrafı Commons'tan yenilendi, `landmarks.json` 191 → 198 kayıt; `scripts/facelm/` aracı eklendi.
 - 2026-12-12 · Claude: İki ajanlı kural ve devir-teslim sistemi kuruldu.
 - 2026-12-11 · Gemini: Yüz projeksiyonu yeniden yazıldı (Blender bake `face_projection.bin` + `landmarks.json`, göz ve ağız üzerinden affine uydurma, ten rengi maskesi, renk eşlemeli karışım).

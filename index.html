@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/x-icon" href="/fpo.ico" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0c1a3a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FPO" />
     <title>FPO — AI Voice Soccer 3D</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -59,6 +65,7 @@
       <!-- Compact Top-Right Window Toggle Dock & Quick Controls -->
       <div class="hud-top-right">
         <button id="hud-speech-toggle-btn" class="hud-pill-btn speech-on" title="Enable or Disable Speech Recognition & TTS Voice">🔊 Speech: ON</button>
+        <button id="hud-replay-btn" class="hud-pill-btn" title="Instant replay of the last 8 seconds (V)">⏪ Replay</button>
         <button id="hud-offside-btn" class="hud-pill-btn speech-on" title="Enable or Disable the Offside Rule">🚩 Offside: ON</button>
         <button id="hud-lang-btn" class="hud-pill-btn accent-pill" title="Switch Turkish / English Continuous Speech & TTS">🇹🇷 TR</button>
         <button id="btn-toggle-voice" class="hud-pill-btn" title="Show/Hide Voice Console (Continuous Mic Always Active)">🎙️ Voice</button>

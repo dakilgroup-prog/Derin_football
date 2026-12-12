@@ -161,6 +161,9 @@ export class AthleteModelManager {
       this.leatherNormal = leathNorm;
 
       for (const clip of gltf.animations) {
+        // Every bone scale track in the GLB is a constant 1. Dropping them lets per-player bone scales
+        // (head counter-scale for the body build) survive the mixer, and saves work every frame.
+        clip.tracks = clip.tracks.filter((t) => !t.name.endsWith('.scale'));
         const cleanName = clip.name.replace(/\.\d+$/, '');
         clip.name = cleanName;
         this.animations.set(cleanName, clip);
@@ -176,6 +179,7 @@ export class AthleteModelManager {
               const extGltf = await this.loader.loadAsync(url);
               if (extGltf.animations[0]) {
                 const c = extGltf.animations[0].clone();
+                c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));
                 c.name = clipName;
                 this.animations.set(clipName, c);
               }
@@ -328,7 +332,7 @@ export class AthleteModelManager {
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    tex.flipY = true;
+    tex.flipY = false; // glTF UVs: v=0 is the canvas top (kit layouts above are drawn top-down)
     return tex;
   }
 
@@ -659,7 +663,7 @@ export class AthleteModelManager {
 
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.flipY = true;
+    t.flipY = false; // glTF UVs: v=0 is the canvas top (kit layouts above are drawn top-down)
     return t;
   }
 
@@ -676,7 +680,7 @@ export class AthleteModelManager {
     ctx.fillRect(0, 42, 128, 10);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.flipY = true;
+    t.flipY = false; // glTF UVs: v=0 is the canvas top (kit layouts above are drawn top-down)
     return t;
   }
 
@@ -913,6 +917,13 @@ export class AthleteModelManager {
     const heightScale = player.appearance.heightCm / 180.0;
     const widthScale = heightScale * player.appearance.buildMorph;
     model.scale.set(widthScale, heightScale, widthScale);
+    // The build widens the body; keep the head (and hair, skinned to it) at its natural width
+    // GLTFLoader strips ':' from node names, so the bone is 'mixamorigHead'
+    const buildHeadBone = model.getObjectByName('mixamorigHead');
+    if (buildHeadBone) {
+      const inv = 1 / player.appearance.buildMorph;
+      buildHeadBone.scale.set(inv, 1, inv);
+    }
     root.add(model);
 
       // Grounded soft turf Ambient-Occlusion contact shadow directly beneath player cleats
@@ -1135,11 +1146,14 @@ export class AthleteModelManager {
       }
 
       const prevAct = actions[currentClip];
+      const locoToLoco = prevAct && isLocomotionClip(currentClip) && isLocomotionClip(resolvedClip);
       if (once) {
         nextAct.reset();
-      } else if (!nextAct.isRunning()) {
-        nextAct.reset();
-        if (prevAct && isLocomotionClip(currentClip) && isLocomotionClip(resolvedClip)) {
+      } else if (!nextAct.isRunning() || locoToLoco) {
+        // Re-sync the stride phase on every locomotion switch, also when the next clip is still fading out;
+        // otherwise it kept its stale phase and the legs went out of step during the blend.
+        if (!nextAct.isRunning()) nextAct.reset();
+        if (locoToLoco) {
           const prevDur = Math.max(0.01, prevAct.getClip().duration);
           const nextDur = Math.max(0.01, nextAct.getClip().duration);
           nextAct.time = (prevAct.time / prevDur) * nextDur;
@@ -1341,7 +1355,7 @@ export class AthleteModelManager {
 
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.flipY = true;
+    t.flipY = false; // glTF UVs: v=0 is the canvas top (kit layouts above are drawn top-down)
     return t;
   }
 

@@ -89,7 +89,7 @@ const GLYPHS = {
   ],
 };
 
-function renderFpoCrest(size) {
+function renderFpoCrest(size, raw = false) {
   const rgba = Buffer.alloc(size * size * 4, 0);
 
   const setPx = (x, y, r, g, b, a = 255) => {
@@ -185,7 +185,7 @@ function renderFpoCrest(size) {
   stampText(shadowOff, shadowOff, 8, 12, 24);
   stampText(0, 0, 250, 252, 255);
 
-  return encodeRgbaToPng(size, size, rgba);
+  return raw ? rgba : encodeRgbaToPng(size, size, rgba);
 }
 
 function buildIcoFile(sizes) {
@@ -219,3 +219,30 @@ fs.mkdirSync(path.dirname(outPath), { recursive: true });
 const icoBuf = buildIcoFile([32, 48, 64, 256]);
 fs.writeFileSync(outPath, icoBuf);
 console.log(`[SUCCESS] Created custom multi-res FPO icon at ${outPath} (${icoBuf.length} bytes)`);
+
+// Android / PWA home-screen icons (manifest.webmanifest) and the iOS touch icon.
+// "maskable": crest at 72% on a solid navy square, so Android's circle/squircle crop never cuts it.
+function renderMaskable(size) {
+  const inner = Math.round(size * 0.72);
+  const crest = renderFpoCrest(inner, true);
+  const out = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) out.set([12, 26, 58, 255], i * 4);
+  const off = Math.round((size - inner) / 2);
+  for (let y = 0; y < inner; y++) {
+    for (let x = 0; x < inner; x++) {
+      const s = (y * inner + x) * 4;
+      const a = crest[s + 3] / 255;
+      const d = ((y + off) * size + (x + off)) * 4;
+      for (let c = 0; c < 3; c++) out[d + c] = Math.round(crest[s + c] * a + out[d + c] * (1 - a));
+    }
+  }
+  return encodeRgbaToPng(size, size, out);
+}
+const iconDir = path.resolve('public', 'icons');
+fs.mkdirSync(iconDir, { recursive: true });
+for (const s of [192, 512]) {
+  fs.writeFileSync(path.join(iconDir, `icon-${s}.png`), renderFpoCrest(s));
+  fs.writeFileSync(path.join(iconDir, `icon-maskable-${s}.png`), renderMaskable(s));
+}
+fs.writeFileSync(path.join(iconDir, 'apple-touch-icon.png'), renderMaskable(180));
+console.log(`[SUCCESS] Wrote PWA icons to ${iconDir}`);

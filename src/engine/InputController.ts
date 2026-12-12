@@ -8,6 +8,8 @@ export interface FrameInputActions {
   throughTriggered: boolean;
   crossTriggered: boolean;
   shootTriggered: boolean;
+  /** true = double press (rising shot), false = single press (low shot). Only meaningful with shootTriggered. */
+  shootHigh: boolean;
   shootReleasedPower: number | null;
   shootChargingPower: number;
   switchOrTackleTriggered: boolean;
@@ -18,12 +20,18 @@ export interface InputCallbacks {
   onSelectCamera: (mode: CameraMode) => void;
 }
 
+/** A second shoot press within this window makes a high shot; a lone press fires a low shot when it closes. */
+const DOUBLE_PRESS_MS = 260;
+
 export class InputController {
   private keys = new Set<string>();
   private passQueued = false;
   private throughQueued = false;
   private crossQueued = false;
   private shootQueued = false;
+  private shootQueuedHigh = false;
+  /** first shoot press waiting to see whether a second one turns it into a high shot */
+  private shootPendingAt: number | null = null;
   private switchQueued = false;
   private lastShootFlashAt = 0;
   private prevGamepadButtons: boolean[] = [];
@@ -45,14 +53,13 @@ export class InputController {
     if (this.isTypingInInput(e)) return;
     const code = e.code;
 
-    // Instant Shoot on ENTER press (no hold required!)
+    // Shoot: one press = low shot, two quick presses = high shot
     if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyL' || code === 'KeyF') {
       if (!e.repeat) {
         e.preventDefault();
         // Prevent a focused HUD button from being "clicked" by Enter
         (document.activeElement as HTMLElement | null)?.blur?.();
-        this.shootQueued = true;
-        this.lastShootFlashAt = performance.now();
+        this.registerShootPress();
       }
       this.keys.add(code);
       return;
@@ -85,6 +92,22 @@ export class InputController {
       this.callbacks.onSelectCamera('closeup');
     }
   };
+
+  private registerShootPress(): void {
+    const now = performance.now();
+    if (this.shootPendingAt !== null && now - this.shootPendingAt <= DOUBLE_PRESS_MS) {
+      this.shootPendingAt = null;
+      this.queueShot(true);
+    } else {
+      this.shootPendingAt = now;
+    }
+  }
+
+  private queueShot(high: boolean): void {
+    this.shootQueued = true;
+    this.shootQueuedHigh = high;
+    this.lastShootFlashAt = performance.now();
+  }
 
   private onKeyUp = (e: KeyboardEvent): void => {
     this.keys.delete(e.code);
@@ -121,8 +144,7 @@ export class InputController {
       if (justPressed(2)) this.crossQueued = true; // X: Lob / Cross
       if (justPressed(4)) this.switchQueued = true; // LB: Switch player
       if (justPressed(1)) {
-        this.shootQueued = true; // B: Instant Shoot
-        this.lastShootFlashAt = performance.now();
+        this.registerShootPress(); // B: Shoot (double tap = high)
       }
 
       this.prevGamepadButtons = gp.buttons.map((b) => b.pressed);
@@ -132,6 +154,11 @@ export class InputController {
     if (len > 1) {
       mx /= len;
       mz /= len;
+    }
+
+    if (this.shootPendingAt !== null && performance.now() - this.shootPendingAt > DOUBLE_PRESS_MS) {
+      this.shootPendingAt = null;
+      this.queueShot(false);
     }
 
     const shootNow = this.shootQueued;
@@ -146,6 +173,7 @@ export class InputController {
       throughTriggered: this.throughQueued,
       crossTriggered: this.crossQueued,
       shootTriggered: shootNow,
+      shootHigh: shootNow && this.shootQueuedHigh,
       shootReleasedPower: shootNow ? 0.80 : null,
       shootChargingPower: flashBar,
       switchOrTackleTriggered: this.switchQueued,
@@ -155,6 +183,7 @@ export class InputController {
     this.throughQueued = false;
     this.crossQueued = false;
     this.shootQueued = false;
+    this.shootQueuedHigh = false;
     this.switchQueued = false;
     return out;
   }
