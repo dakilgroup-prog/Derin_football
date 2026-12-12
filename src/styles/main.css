@@ -1830,3 +1830,87 @@ input[type='color'] {
   animation: replay-blink 1s steps(2, start) infinite;
 }
 @keyframes replay-blink { to { visibility: hidden; } }
+
+/* ---------- Touch controls (phones / tablets, shown only during a match) ---------- */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#touch-controls.hidden { display: none; }
+body.touch-match { overscroll-behavior: none; touch-action: none; }
+body.touch-match #canvas-container { touch-action: none; }
+
+/* left: the joystick appears where the thumb lands */
+.tc-stick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46vw;
+  height: 62vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+.tc-stick-base {
+  position: absolute;
+  left: 22%;
+  top: 62%;
+  width: 128px;
+  height: 128px;
+  margin: -64px 0 0 -64px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.28);
+  border: 2px solid rgba(248, 250, 252, 0.35);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.tc-stick-base.active { opacity: 0.95; }
+.tc-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+  background: rgba(248, 250, 252, 0.82);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* right: action buttons in a thumb arc around SHOOT */
+.tc-buttons {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 250px;
+  height: 230px;
+}
+.tc-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+  font: 800 13px 'Rajdhani', 'Inter', sans-serif;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  opacity: 0.82;
+  -webkit-tap-highlight-color: transparent;
+}
+.tc-btn.pressed { transform: scale(0.92); opacity: 1; filter: brightness(1.25); }
+.tc-shoot { right: 0; bottom: 0; width: 92px; height: 92px; font-size: 17px; background: rgba(220, 38, 38, 0.78); }
+.tc-pass { right: 104px; bottom: 6px; width: 74px; height: 74px; font-size: 15px; background: rgba(22, 163, 74, 0.78); }
+.tc-through { right: 98px; bottom: 92px; width: 62px; height: 62px; background: rgba(37, 99, 235, 0.78); }
+.tc-cross { right: 14px; bottom: 106px; width: 62px; height: 62px; background: rgba(217, 119, 6, 0.8); }
+.tc-switch { right: 176px; bottom: 96px; width: 56px; height: 56px; font-size: 11px; background: rgba(71, 85, 105, 0.8); }
+
+@media (max-height: 420px) {
+  .tc-buttons { transform: scale(0.84); transform-origin: right bottom; }
+  .tc-stick-base { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+}

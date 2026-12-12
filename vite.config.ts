@@ -66,6 +66,8 @@ function freeAiChatProxyPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // relative base: the same build runs at https://fpo.ameborsa.com/ and https://ameborsa.com/fpo/
+  base: './',
   plugins: [freeAiChatProxyPlugin()],
   server: {
     port: 5173,

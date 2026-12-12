@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 /**
  * Real stadium chant recordings (freely licensed, see public/assets/audio/chants/CREDITS.md).
  * Plays one song at a time over the crowd murmur, with fades, at random intervals; a celebration song after goals.
@@ -16,7 +17,7 @@ interface ChantEntry {
   end?: number;
 }
 
-const BASE = '/assets/audio/chants/';
+const BASE = assetUrl('/assets/audio/chants/');
 const MAX_PLAY_SECONDS = 26;
 /** Recordings are loudness-normalised to -23 LUFS; this puts them ~12 dB over the quiet murmur, under the whistle. */
 const OUT_GAIN = 0.45;

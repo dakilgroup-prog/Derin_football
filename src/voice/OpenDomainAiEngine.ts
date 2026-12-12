@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import { PlayerProfile, VoiceLanguage, VoiceSettings } from '../types/game';
 
 interface ChatTurn {
@@ -137,7 +138,7 @@ export class OpenDomainAiEngine {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 8500);
     try {
-      const res = await fetch('/api/ai-chat', {
+      const res = await fetch(assetUrl('/api/ai-chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import {
   GOAL_DEPTH,
@@ -73,8 +74,8 @@ export class BallPhysics {
     tex.colorSpace = THREE.SRGBColorSpace;
 
     const texLoader = new THREE.TextureLoader();
-    const leatherNorm = texLoader.load('/assets/textures/leather_norm.jpg');
-    const leatherRough = texLoader.load('/assets/textures/leather_rough.jpg');
+    const leatherNorm = texLoader.load(assetUrl('/assets/textures/leather_norm.jpg'));
+    const leatherRough = texLoader.load(assetUrl('/assets/textures/leather_rough.jpg'));
     for (const lt of [leatherNorm, leatherRough]) {
       lt.wrapS = THREE.RepeatWrapping;
       lt.wrapT = THREE.RepeatWrapping;

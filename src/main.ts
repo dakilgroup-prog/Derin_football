@@ -19,6 +19,7 @@ import { MatchSoundEngine } from './audio/MatchSoundEngine';
 import { SkillLearningEngine } from './progression/SkillLearningEngine';
 import { MatchEngine } from './engine/MatchEngine';
 import { InputController } from './engine/InputController';
+import { TouchControls, isTouchDevice } from './ui/TouchControls';
 import { VoiceCoachSystem } from './voice/VoiceCoachSystem';
 import { ScoutingAndTeamStudio } from './ui/ScoutingAndTeamStudio';
 import { buildShieldSvgHtml, TransferAndUniformStudio } from './ui/TransferAndUniformStudio';
@@ -39,6 +40,8 @@ class SoccerGameApp {
   private transferStudio!: TransferAndUniformStudio;
 
   private inActiveMatch = false;
+  /** on-screen joystick + buttons, created only on touch devices */
+  private touch: TouchControls | null = null;
   private currentHubTab = 'transfers';
   private lastFrameTime = performance.now();
   private lastScorebugKey = '';
@@ -126,6 +129,10 @@ class SoccerGameApp {
         this.syncModeButtons();
       },
     });
+
+    if (isTouchDevice()) {
+      this.touch = new TouchControls(this.input, () => (this.state.voiceSettings.language === 'tr' ? 'tr' : 'en'));
+    }
 
     this.studio = new ScoutingAndTeamStudio(
       this.state.players,
@@ -1139,6 +1146,7 @@ class SoccerGameApp {
     this.lastFrameTime = now;
 
     try {
+      this.touch?.setVisible(this.inActiveMatch);
       if (this.inActiveMatch) {
         const frameInput = this.input.pollFrame();
         this.match.step(dt, frameInput);

@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 /**
  * Photo-to-3D-head face projection.
  *
@@ -27,8 +28,8 @@ export const faceProjectionReady: Promise<void> = (async () => {
   if (typeof fetch === 'undefined') return;
   try {
     const [binRes, lmRes] = await Promise.all([
-      fetch('/assets/models/face_projection.bin'),
-      fetch('/assets/heads/landmarks.json'),
+      fetch(assetUrl('/assets/models/face_projection.bin')),
+      fetch(assetUrl('/assets/heads/landmarks.json')),
     ]);
     if (binRes.ok) {
       const buf = await binRes.arrayBuffer();

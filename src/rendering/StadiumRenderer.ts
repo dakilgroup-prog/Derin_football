@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
@@ -544,8 +545,8 @@ export class StadiumRenderer {
   public applyLightingPreset(preset: LightingPreset): void {
     const hdrUrl =
       preset === 'sunny_day'
-        ? '/assets/hdri/stadium_day_2k.hdr'
-        : '/assets/hdri/stadium_dusk_2k.hdr';
+        ? assetUrl('/assets/hdri/stadium_day_2k.hdr')
+        : assetUrl('/assets/hdri/stadium_dusk_2k.hdr');
 
     if (preset === 'sunny_day') {
       this.scene.fog = new THREE.FogExp2(0x9bc4e8, 0.00095);
@@ -753,10 +754,10 @@ export class StadiumRenderer {
       return t;
     };
 
-    const turfDetailDiff = loadTiled('/assets/textures/turf_diff.jpg', true, 32, 21);
-    const lawnFineDiff = loadTiled('/assets/textures/stadium_lawn_diff.jpg', true, 195, 126);
-    const lawnFineNorm = loadTiled('/assets/textures/stadium_lawn_norm.jpg', false, 195, 126);
-    const lawnFineRough = loadTiled('/assets/textures/stadium_lawn_rough.jpg', false, 195, 126);
+    const turfDetailDiff = loadTiled(assetUrl('/assets/textures/turf_diff.jpg'), true, 32, 21);
+    const lawnFineDiff = loadTiled(assetUrl('/assets/textures/stadium_lawn_diff.jpg'), true, 195, 126);
+    const lawnFineNorm = loadTiled(assetUrl('/assets/textures/stadium_lawn_norm.jpg'), false, 195, 126);
+    const lawnFineRough = loadTiled(assetUrl('/assets/textures/stadium_lawn_rough.jpg'), false, 195, 126);
 
     const totalW = PITCH_LENGTH * (widthPx / fieldW);
     const totalH = PITCH_WIDTH * (heightPx / fieldH);
@@ -807,9 +808,9 @@ export class StadiumRenderer {
     this.scene.add(pitchMesh);
 
     // Outer Technical Apron with Scanned 2K Concrete PBR Maps
-    const concDiff = loadTiled('/assets/textures/concrete_diff.jpg', true, 32, 24);
-    const concNorm = loadTiled('/assets/textures/concrete_norm.jpg', false, 32, 24);
-    const concRough = loadTiled('/assets/textures/concrete_rough.jpg', false, 32, 24);
+    const concDiff = loadTiled(assetUrl('/assets/textures/concrete_diff.jpg'), true, 32, 24);
+    const concNorm = loadTiled(assetUrl('/assets/textures/concrete_norm.jpg'), false, 32, 24);
+    const concRough = loadTiled(assetUrl('/assets/textures/concrete_rough.jpg'), false, 32, 24);
 
     const apronGeom = new THREE.PlaneGeometry(240, 190);
     apronGeom.rotateX(-Math.PI / 2);
@@ -1256,8 +1257,8 @@ export class StadiumRenderer {
     try {
       // 1. Load Curved 360-Degree Architectural Stadium Bowl GLB + Terrace Shadow/AO Map
       const [arenaGltf, terraceAoTex] = await Promise.all([
-        this.gltfLoader.loadAsync('/assets/models/stadium_arena.glb'),
-        this.texLoader.loadAsync('/assets/textures/stadium_terrace_ao.jpg'),
+        this.gltfLoader.loadAsync(assetUrl('/assets/models/stadium_arena.glb')),
+        this.texLoader.loadAsync(assetUrl('/assets/textures/stadium_terrace_ao.jpg')),
       ]);
       terraceAoTex.flipY = false;
       terraceAoTex.wrapS = THREE.RepeatWrapping;
@@ -1377,12 +1378,12 @@ export class StadiumRenderer {
         seatRoughTex,
         seatAoTex,
       ] = await Promise.all([
-        this.gltfLoader.loadAsync('/assets/models/stadium_seat.glb'),
-        fetch('/assets/models/stadium_all_seats.json'),
-        loadGltfTex('/assets/textures/stadium_seat_shell_diff.jpg', true),
-        loadGltfTex('/assets/textures/stadium_seat_shell_norm.jpg', false),
-        loadGltfTex('/assets/textures/stadium_seat_shell_rough.jpg', false),
-        loadGltfTex('/assets/textures/stadium_seat_shell_ao.jpg', false),
+        this.gltfLoader.loadAsync(assetUrl('/assets/models/stadium_seat.glb')),
+        fetch(assetUrl('/assets/models/stadium_all_seats.json')),
+        loadGltfTex(assetUrl('/assets/textures/stadium_seat_shell_diff.jpg'), true),
+        loadGltfTex(assetUrl('/assets/textures/stadium_seat_shell_norm.jpg'), false),
+        loadGltfTex(assetUrl('/assets/textures/stadium_seat_shell_rough.jpg'), false),
+        loadGltfTex(assetUrl('/assets/textures/stadium_seat_shell_ao.jpg'), false),
       ]);
 
       const allChairs = (await allChairsRes.json()) as SeatTuple[];
@@ -1470,9 +1471,9 @@ export class StadiumRenderer {
       }
 
       const [crowdGltf, manifestRes, seatsRes] = await Promise.all([
-        this.gltfLoader.loadAsync('/assets/models/crowd_humans.glb'),
-        fetch('/assets/models/crowd_manifest.json'),
-        fetch('/assets/models/stadium_seats.json'),
+        this.gltfLoader.loadAsync(assetUrl('/assets/models/crowd_humans.glb')),
+        fetch(assetUrl('/assets/models/crowd_manifest.json')),
+        fetch(assetUrl('/assets/models/stadium_seats.json')),
       ]);
 
       const manifest = (await manifestRes.json()) as { archetypes: ArchetypeSpec[] };
@@ -1484,7 +1485,8 @@ export class StadiumRenderer {
         const key = `${url}|${repeat}`;
         let p = crowdTexCache.get(key);
         if (!p) {
-          p = this.texLoader.loadAsync(url).then((t) => {
+          // crowd_manifest.json lists site-absolute paths ('/assets/...'); make them relative to the game
+          p = this.texLoader.loadAsync(url.startsWith('/') ? assetUrl(url) : url).then((t) => {
             t.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
             t.flipY = false;
             if (repeat > 1) {

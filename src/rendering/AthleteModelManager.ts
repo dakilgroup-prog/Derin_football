@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -139,17 +140,17 @@ export class AthleteModelManager {
       ];
 
       const [gltf, poreNorm, fabNorm, fabRough, leathNorm] = await Promise.all([
-        this.loader.loadAsync('/assets/models/soccer_athlete.glb'),
-        this.loadTex('/assets/textures/human/skin_pore_norm.jpg', false, 14),
-        this.loadTex('/assets/textures/fabric_norm.jpg', false, 16),
-        this.loadTex('/assets/textures/fabric_rough.jpg', false, 16),
-        this.loadTex('/assets/textures/leather_norm.jpg', false, 6),
+        this.loader.loadAsync(assetUrl('/assets/models/soccer_athlete.glb')),
+        this.loadTex(assetUrl('/assets/textures/human/skin_pore_norm.jpg'), false, 14),
+        this.loadTex(assetUrl('/assets/textures/fabric_norm.jpg'), false, 16),
+        this.loadTex(assetUrl('/assets/textures/fabric_rough.jpg'), false, 16),
+        this.loadTex(assetUrl('/assets/textures/leather_norm.jpg'), false, 6),
         ...skinFiles.map(async (f) => {
-          const t = await this.loadTex(`/assets/textures/human/${f}`, true, 1);
+          const t = await this.loadTex(assetUrl(`/assets/textures/human/${f}`), true, 1);
           if (t) this.skinTextures.set(f, t);
         }),
         ...eyeFiles.map(async (f) => {
-          const t = await this.loadTex(`/assets/textures/human/${f}`, true, 1);
+          const t = await this.loadTex(assetUrl(`/assets/textures/human/${f}`), true, 1);
           if (t) this.eyeTextures.set(f, t);
         }),
       ]);
@@ -171,12 +172,12 @@ export class AthleteModelManager {
 
       // Optional drop-in external mocap clips (/assets/mocap/manifest.json)
       try {
-        const res = await fetch('/assets/mocap/manifest.json');
+        const res = await fetch(assetUrl('/assets/mocap/manifest.json'));
         if (res.ok) {
           const manifest = (await res.json()) as { clips?: Record<string, string> };
           if (manifest.clips) {
             for (const [clipName, url] of Object.entries(manifest.clips)) {
-              const extGltf = await this.loader.loadAsync(url);
+              const extGltf = await this.loader.loadAsync(url.startsWith('/') ? assetUrl(url) : url);
               if (extGltf.animations[0]) {
                 const c = extGltf.animations[0].clone();
                 c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));

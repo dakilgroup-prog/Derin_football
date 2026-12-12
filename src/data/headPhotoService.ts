@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import { PlayerProfile } from '../types/game';
 
 const STORAGE_KEY = 'fpo_wiki_headphotos_v3_local200';
@@ -9,7 +10,7 @@ let fetchInFlight = false;
 
 export function getLocalPlayerHeadPhotoUrl(playerId: string): string | undefined {
   if (/^ws_\d{3}$/.test(playerId)) {
-    return `/assets/heads/${playerId}.jpg`;
+    return assetUrl(`/assets/heads/${playerId}.jpg`);
   }
   return undefined;
 }
@@ -59,7 +60,7 @@ try {
     const parsed = JSON.parse(raw) as Record<string, string>;
     for (const [k, v] of Object.entries(parsed)) {
       if (typeof v === 'string' && (v.startsWith('https://') || v.startsWith('/assets/'))) {
-        memoryPhotoCache.set(k, v);
+        memoryPhotoCache.set(k, v.startsWith('/assets/') ? assetUrl(v) : v);
       }
     }
   }

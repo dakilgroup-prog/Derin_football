@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import {
   PlayerProfile,
   PositionGroup,
@@ -1217,7 +1218,7 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
         });
         const controller = new AbortController();
         const t = window.setTimeout(() => controller.abort(), 320);
-        const res = await fetch(`/api/tts?${params.toString()}`, { signal: controller.signal });
+        const res = await fetch(assetUrl(`/api/tts?${params.toString()}`), { signal: controller.signal });
         clearTimeout(t);
 
         if (res.ok && res.headers.get('content-type')?.includes('audio')) {

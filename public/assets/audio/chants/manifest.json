@@ -1,0 +1,16 @@
+{
+  "files": [
+    { "file": "tr_samsunspor_uclu.mp3", "kind": "celebrate" },
+    { "file": "en_chelsea_away.mp3", "kind": "celebrate" },
+    { "file": "tr_samsunspor_balina_1.mp3", "kind": "clap" },
+    { "file": "tr_samsunspor_balina_2.mp3", "kind": "clap" },
+    { "file": "cl_valparaiso_drums.mp3", "kind": "clap" },
+    { "file": "tr_derby_mac_sonu.mp3", "kind": "song" },
+    { "file": "en_england_fans_euro2024.mp3", "kind": "song" },
+    { "file": "en_york_city_terrace.mp3", "kind": "song" },
+    { "file": "gr_aris_near_miss.mp3", "kind": "song" },
+    { "file": "be_charleroi_supporters.mp3", "kind": "song" },
+    { "file": "fr_strasbourg_vive_le_vent.mp3", "kind": "song" },
+    { "file": "ar_belgrano_hinchada.mp3", "kind": "song" }
+  ]
+}

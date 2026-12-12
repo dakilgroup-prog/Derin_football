@@ -35,9 +35,17 @@ globs: "scripts/**, public/assets/**"
   - Kırpma, mevcut kafaların kadrajıyla yapılır: göz arası genişliğin %17'si, göz hizası yukarıdan %40.
   - Adaylar proje dışındaki bir önbellek klasörüne yazılır.
 - Uygulama: `node scripts/facelm/apply_head.cjs <ws_id> <aday_no>`. Fotoğrafı değiştirir, landmark'ı yalnızca o oyuncu için `landmarks.json`'a ekler ve `public/assets/heads/CREDITS.md`'ye kaynak, yazar ve lisans yazar (CC BY ve BY-SA için zorunlu).
+- Kaynak bulma: `node scripts/facelm/trace_sources.cjs [ws_id...]`. Mevcut fotoğrafı Commons'taki serbest lisanslı dosyalarla göz hizasından karşılaştırır (aynı fotoğraf ≥ 0,90, aynı kişinin başka fotoğrafı ≤ 0,5; eşik 0,85). Sonuçlar önbellekteki `sources.json`'a yazılır; `--write-credits` eşleşenleri `CREDITS.md`'ye ekler. Eşleşmeyenin kaynağı bilinmiyor demektir, değiştirilir.
+- Ortak Commons kodu (oyuncu listesi, API, aday dosyalar, kırpma puanı, CREDITS satırı): `scripts/facelm/commons.cjs`.
 - Landmark'ları yeniden ölçmek: `node scripts/facelm/apply_head.cjs --landmarks <ws_id...>`, hepsi için `--landmarks --all`.
 - Kimlik yalnızca dosya bilgisinden alınır (Wikipedia ana görseli, oyuncunun Commons kategorisi, ad ve soyadı geçen dosya adı). Seçimden önce adaylar gözle kontrol edilir; yandan çekilmiş fotoğraflar reddedilir.
 - Wikimedia sık istek gönderilince 10 dakikaya kadar bekletir. Araç bu süreleri bekler ve API yanıtlarını önbellekte tutar.
+
+## Tezahürat kayıtları (`public/assets/audio/chants/`)
+
+- Yalnızca CC0, kamu malı, CC BY ve CC BY-SA kayıtlar. Her dosya `CREDITS.md`'de yazar, lisans ve kaynakla yer alır.
+- İşleme: en yoğun bölüm (≤ 80 sn), mono, -23 LUFS, MP3 80 kbps (ffmpeg). Liste ve tür (`song`, `celebrate`, `clap`) `manifest.json`'dadır; kod değişmeden kayıt eklenip çıkarılır.
+- Ezgisi telifli şarkılar (ör. pop şarkıları, "I'm Forever Blowing Bubbles") ve küfürlü/siyasi tezahüratlar alınmaz.
 
 ## İkili dosyalar ve git
 

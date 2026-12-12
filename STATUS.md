@@ -22,6 +22,9 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - İkinci tur (commit'lendi): sesli asistan yalnızca sorulara, oyun/oyuncu konuşmasına ve kendisine hitaba yanıt veriyor, iki kadro bağlamda; 200 fotoğraf gözle tarandı, 108 oyuncunun saç/sakal/saç rengi düzeltildi; 18 boy ve 131 gerçek kilo Wikidata'dan, vücut yapısı BMI'dan; kafa gövde genişliğiyle büyümüyor; gerçek tezahürat kaydı oynatıcısı (`RecordedChantPlayer`) eklendi ama kayıt henüz yok.
 - **Üstlenilen dosyalar:**
   - `public/assets/audio/chants/` (yeni: serbest lisanslı stadyum tezahürat kayıtları, `manifest.json`, `CREDITS.md`)
+  - `src/ui/TouchControls.ts` (yeni), `src/engine/InputController.ts`, `src/main.ts`, `src/styles/main.css`, `index.html` (dokunmatik kontrol)
+  - `scripts/deploy_fpo.sh` (yeni; yayın: fpo.ameborsa.com)
+  - `scripts/facelm/` (`commons.cjs`, `trace_sources.cjs` yeni), `public/assets/heads/` (kaynak taraması, lisansı belirsiz fotoğrafların değişimi), `.agents/rules/20-asset-pipeline.md`
 - **Commit edilmemiş:** yok
 - **Kararlar:**
   - Kurallar yalnızca `.agents/rules/` altında; git kuralları yalnızca `AGENTS.md` §4'te.
@@ -32,9 +35,10 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Yandan çekilmiş fotoğraflar reddedilir; bunlar yüz projeksiyonunu bozar.
   - MatchEngine deterministik değil, bu yüzden replay yeniden simülasyon değil kayıtlı anlık görüntülerdir.
   - Tezahürat: gerçek kayıtlar (CC0/CC BY/CC BY-SA, kullanıcı seçimi: Türk + Avrupa karışık) `public/assets/audio/chants/` altına; yoksa sentez koro çalar. Kayıtlar -23 LUFS'a normalize edilir.
+  - Yayın: oyun AMENIUM ile aynı Lightsail sunucusunda (18.158.68.178), **https://ameborsa.com/fpo/** (çalışıyor; Caddy'de ameborsa.com bloğunun içinde `handle_path /fpo/*`) ve `fpo.ameborsa.com` (Caddy bloğu hazır, DNS A kaydı yetkili bölgede henüz yok). Dosyalar `/srv/fpo`; derleme göreli taban (`base: './'`, kodda `assetUrl()`), tek kopya iki adreste de çalışır. ameborsa.com Cloudflare'de değil, DNS AWS'de. SSH anahtarı `c:\projects\test project\LightsailDefaultKey-eu-central-1.pem` (git'e girmez).
   - Oyuncu görünümü kayıtlı oyundan değil koddaki veriden gelir (`storage.ts` yüklemede yeniler).
   - `launch_fpo.cmd` hâlâ 127.0.0.1'e bağlı: telefona açmak (LAN, HTTPS tünel ya da yayın) kullanıcının kararını bekliyor.
-- **Sıradaki adım:** Tezahürat kayıtlarını eklemek (arama sürüyor). Sonra, kullanıcının dediği gibi, yüz ve vücut iyileştirmeleri (bkz. Backlog: fotoğraf kalitesi, kafa takibi). Telefona erişim yolu hâlâ seçilmedi; oyunda dokunmatik kontrol yok.
+- **Sıradaki adım:** Fotoğraf kaynak taraması bitince (`trace_sources.cjs`, önbellekte `sources.json`) eşleşenleri `--write-credits` ile CREDITS.md'ye yaz, 0,75–0,85 arası puanları gözle kontrol et, kaynağı bulunamayanları serbest lisanslı fotoğrafla değiştir. Telefonda dokunmatik kontrol ve performans geri bildirimi bekleniyor. Sonra, kullanıcının dediği gibi, yüz ve vücut iyileştirmeleri (bkz. Backlog: fotoğraf kalitesi, kafa takibi). Telefona erişim yolu hâlâ seçilmedi; oyunda dokunmatik kontrol yok.
 
 ### Gemini
 - **Son oturum:** 2026-12-12 (Antigravity kaydına göre son komut `/compact`, 10:22)
@@ -72,6 +76,7 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-12 · Claude: Oyun yayında: https://ameborsa.com/fpo/ (Lightsail + Caddy, `scripts/deploy_fpo.sh`); dokunmatik kontroller; göreli dosya yolları (`assetUrl`); 12 serbest lisanslı tezahürat kaydı; fotoğraf kaynak tarama aracı.
 - 2026-12-12 · Claude: Seçici sesli asistan, 200 oyuncunun saç/sakal/boy/kilo verisi, forma dokusu yönü, şut yüksekliği (tek/çift basış), kayıtlı tezahürat oynatıcısı.
 - 2026-12-12 · Claude: Kullanıcının 8 maddelik listesi (AI pas/çalım, kaleci, animasyon, kamera, faul, tezahürat, replay, PWA ikonları).
 - 2026-12-12 · Claude: 7 oyuncunun yüz fotoğrafı Commons'tan yenilendi, `landmarks.json` 191 → 198 kayıt; `scripts/facelm/` aracı eklendi.

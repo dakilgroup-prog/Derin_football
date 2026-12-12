@@ -35,6 +35,8 @@ export class InputController {
   private switchQueued = false;
   private lastShootFlashAt = 0;
   private prevGamepadButtons: boolean[] = [];
+  /** on-screen joystick (TouchControls): same axes as the keys, -1..+1 */
+  private touchMove = { x: 0, z: 0, sprint: false };
 
   private callbacks: InputCallbacks;
 
@@ -93,6 +95,22 @@ export class InputController {
     }
   };
 
+/** On-screen joystick: x = right (D), z = down (S), like the keyboard axes. */
+  public setTouchMove(x: number, z: number, sprint: boolean): void {
+    this.touchMove.x = x;
+    this.touchMove.z = z;
+    this.touchMove.sprint = sprint;
+  }
+
+  /** On-screen buttons. 'shoot' follows the key rule: one tap = low shot, two quick taps = high shot. */
+  public touchAction(action: 'pass' | 'through' | 'cross' | 'shoot' | 'switch'): void {
+    if (action === 'pass') this.passQueued = true;
+    else if (action === 'through') this.throughQueued = true;
+    else if (action === 'cross') this.crossQueued = true;
+    else if (action === 'switch') this.switchQueued = true;
+    else this.registerShootPress();
+  }
+
   private registerShootPress(): void {
     const now = performance.now();
     if (this.shootPendingAt !== null && now - this.shootPendingAt <= DOUBLE_PRESS_MS) {
@@ -123,6 +141,12 @@ export class InputController {
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) mz -= 1;
 
     let sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+
+    if (mx === 0 && mz === 0 && (this.touchMove.x !== 0 || this.touchMove.z !== 0)) {
+      mx = this.touchMove.x;
+      mz = this.touchMove.z;
+      sprint = sprint || this.touchMove.sprint;
+    }
 
     // Poll HTML5 Gamepad if connected
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
