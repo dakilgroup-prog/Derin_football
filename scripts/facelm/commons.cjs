@@ -35,7 +35,14 @@ async function get(url, asJson = true) {
   if (cacheFile && fs.existsSync(cacheFile)) return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
   for (let attempt = 0; attempt < 6; attempt++) {
     await sleep(1000);
-    const res = await fetch(url, { headers: { 'User-Agent': UA } });
+    let res;
+    try {
+      res = await fetch(url, { headers: { 'User-Agent': UA } });
+    } catch (err) { // DNS hiccup, reset connection: wait and retry like a 5xx
+      console.log('  (network error: ' + (err.cause?.code || err.message) + ', retrying in 20s)');
+      await sleep(20000);
+      continue;
+    }
     if (res.ok) {
       if (!asJson) return Buffer.from(await res.arrayBuffer());
       const text = await res.text();
