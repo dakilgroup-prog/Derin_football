@@ -21,7 +21,7 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Handoff yalnızca bu dosyada.
   - Ana dal `main`.
   - Git kimliği (genel): Ali Murat Erkorkmaz <alimurat@alimurat.com>.
-- **Sıradaki adım:** Kullanıcı Antigravity'de aktif kuralları kontrol edecek. `20-asset-pipeline.md` dosyasındaki virgüllü `globs` tanınmıyorsa düzeltilecek.
+- **Sıradaki adım:** Kurulum tamamlandı. `globs` biçimi Antigravity belgesindeki örnekle birebir aynı hâle getirildi. Sıradaki iş Backlog'dan seçilecek.
 
 ### Gemini
 - **Son oturum:** 2026-12-12 (Antigravity kaydına göre son komut `/compact`, 10:22)

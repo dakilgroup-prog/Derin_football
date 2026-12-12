@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: "scripts/**,public/assets/**"
+globs: "scripts/**, public/assets/**"
 ---
 
 # 3D asset hattı (Blender / GLB / yüz projeksiyonu)
