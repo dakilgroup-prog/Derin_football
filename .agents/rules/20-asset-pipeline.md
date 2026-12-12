@@ -25,7 +25,19 @@ globs: "scripts/**, public/assets/**"
   - Script `soccer_athlete.glb` dosyasını okur.
   - İçinde **sabit mutlak yollar** vardır (`C:\Users\AME\3Dtest\...`). Worktree'de çalıştırmadan önce yolları düzelt; yoksa ana klasördeki dosya ezilir.
   - `soccer_athlete.glb` yeniden üretilirse bu bake **tekrar çalıştırılmalıdır** (UV adası ve iskelet değişebilir).
-- `landmarks.json`, face-api 68 noktalık modelle üretilmiştir (200 fotoğraftan 191'i bulundu). Eksik olanlar eski yama yöntemini kullanır.
+- `landmarks.json`, face-api 68 noktalık modelle üretilmiştir (200 fotoğraftan 198'i bulundu). Eksik olanlar eski yama yöntemini kullanır.
+
+## Kafa fotoğrafları (`public/assets/heads/ws_*.jpg`) — `scripts/facelm/`
+
+- Kurulum: `cd scripts/facelm && npm ci` (`node_modules` git'e girmez).
+- Aday bulma: `node scripts/facelm/find_candidates.cjs <ws_id...>`.
+  - Yalnızca Wikimedia Commons'taki serbest lisanslı fotoğraflar kullanılır.
+  - Kırpma, mevcut kafaların kadrajıyla yapılır: göz arası genişliğin %17'si, göz hizası yukarıdan %40.
+  - Adaylar proje dışındaki bir önbellek klasörüne yazılır.
+- Uygulama: `node scripts/facelm/apply_head.cjs <ws_id> <aday_no>`. Fotoğrafı değiştirir, landmark'ı yalnızca o oyuncu için `landmarks.json`'a ekler ve `public/assets/heads/CREDITS.md`'ye kaynak, yazar ve lisans yazar (CC BY ve BY-SA için zorunlu).
+- Landmark'ları yeniden ölçmek: `node scripts/facelm/apply_head.cjs --landmarks <ws_id...>`, hepsi için `--landmarks --all`.
+- Kimlik yalnızca dosya bilgisinden alınır (Wikipedia ana görseli, oyuncunun Commons kategorisi, ad ve soyadı geçen dosya adı). Seçimden önce adaylar gözle kontrol edilir; yandan çekilmiş fotoğraflar reddedilir.
+- Wikimedia sık istek gönderilince 10 dakikaya kadar bekletir. Araç bu süreleri bekler ve API yanıtlarını önbellekte tutar.
 
 ## İkili dosyalar ve git
 
