@@ -10,11 +10,13 @@ import {
 import { MatchPlayerEntity } from '../engine/MatchEngine';
 import { MatchSoundEngine } from '../audio/MatchSoundEngine';
 import { OpenDomainAiEngine, cleanAndCapWords } from './OpenDomainAiEngine';
+import { pickMaleVoice, voiceSeed } from './maleVoice';
 import type { SpeechSync as LipSyncHandle } from '../rendering/FaceAnimator';
 
 interface SpeechRecognitionLike extends EventTarget {
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   lang: string;
   start(): void;
   stop(): void;
@@ -34,6 +36,9 @@ interface SpeechRecognitionEventLike {
     length: number;
     [idx: number]: {
       isFinal: boolean;
+      length?: number;
+      /** 0: the best guess, then the recogniser's other guesses (names often only appear right in one of them) */
+      [alt: number]: { transcript: string } | undefined;
       0: { transcript: string };
     };
   };
@@ -177,6 +182,7 @@ export class VoiceCoachSystem {
   private sound: MatchSoundEngine;
   private hudCallbacks: VoiceHudCallbacks;
   private neuralTtsAvailable: boolean | null = null;
+  private neuralRetryAt = 0;
   private currentAudio: HTMLAudioElement | null = null;
   private cachedVoices: SpeechSynthesisVoice[] = [];
   private speakTimerId: number | null = null;
@@ -354,7 +360,7 @@ export class VoiceCoachSystem {
     }
   }
 
-  private emitValidatedFinalTranscript(rawChunk: string): void {
+  private emitValidatedFinalTranscript(rawChunk: string, alternatives: string[] = []): void {
     const cleanedFinal = rawChunk.trim();
     if (!cleanedFinal) return;
 
@@ -378,7 +384,7 @@ export class VoiceCoachSystem {
     this.lastDispatchedNorm = normFinal;
     this.lastDispatchedAt = Date.now();
     this.hudCallbacks.onSpeechRecognized(cleanedFinal, true);
-    this.onTranscriptReady?.(cleanedFinal);
+    this.onTranscriptReady?.(cleanedFinal, alternatives.map((a) => a.trim()).filter((a) => a && a !== cleanedFinal));
   }
 
   private createAndBindRecognizer(): SpeechRecognitionLike | null {
@@ -387,6 +393,7 @@ export class VoiceCoachSystem {
     rec.lang = this.settings.language === 'tr' ? 'tr-TR' : 'en-US';
     rec.interimResults = true;
     rec.continuous = true;
+    rec.maxAlternatives = 4;
 
     const markAlive = () => {
       this.lastRecEventAt = Date.now();
@@ -407,10 +414,12 @@ export class VoiceCoachSystem {
 
       let interim = '';
       let finalChunk = '';
+      const alts = ['', '', ''];
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const res = ev.results[i];
         if (res.isFinal) {
           finalChunk += res[0].transcript + ' ';
+          for (let k = 0; k < alts.length; k++) alts[k] += (res[k + 1]?.transcript ?? res[0].transcript) + ' ';
         } else {
           interim += res[0].transcript;
         }
@@ -439,7 +448,7 @@ export class VoiceCoachSystem {
       if (finalChunk.trim()) {
         this.interimBuffer = '';
         this.clearInterimCommitTimer();
-        this.emitValidatedFinalTranscript(finalChunk);
+        this.emitValidatedFinalTranscript(finalChunk, [...new Set(alts.map((a) => a.trim()))]);
         // Proactively rotate recognizer once result list reaches 10 entries to prevent Chromium memory/IPC stall
         if (this.sessionResultCount >= 10 && this.wantListening && this.settings.enabled) {
           this.scheduleRestart(120, true);
@@ -572,9 +581,9 @@ export class VoiceCoachSystem {
     this.recognition = this.createAndBindRecognizer();
   }
 
-  private onTranscriptReady: ((text: string) => void) | null = null;
+  private onTranscriptReady: ((text: string, alternatives: string[]) => void) | null = null;
 
-  public bindMatchCommandHandler(handler: (text: string) => void): void {
+  public bindMatchCommandHandler(handler: (text: string, alternatives: string[]) => void): void {
     this.onTranscriptReady = handler;
   }
 
@@ -1306,16 +1315,18 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
     const holdId = this.holdMicForTts(4 + capped.split(/\s+/).length * 0.6);
     const targetNeuralVoice = isTr ? 'tr-TR-AhmetNeural' : player.voice.neuralVoice;
 
-    // 1. Try Free Local Neural TTS sidecar (/api/tts) if enabled
-    if (this.settings.useLocalNeuralTts && this.neuralTtsAvailable !== false) {
+    // 1. Neural accented male voice from /api/tts (server: Azure Speech; dev: the same, or the local sidecar).
+    // When it is not there (no key, offline) the browser voices take over and it is tried again a few minutes later.
+    if (this.settings.useLocalNeuralTts && (this.neuralTtsAvailable !== false || Date.now() > this.neuralRetryAt)) {
       try {
         const params = new URLSearchParams({
           voice: targetNeuralVoice,
           lang: isTr ? 'tr-TR' : player.voice.lang,
           text: capped,
+          rate: String(player.voice.rate ?? 1),
         });
         const controller = new AbortController();
-        const t = window.setTimeout(() => controller.abort(), 320);
+        const t = window.setTimeout(() => controller.abort(), 5000);
         const res = await fetch(assetUrl(`/api/tts?${params.toString()}`), { signal: controller.signal });
         clearTimeout(t);
 
@@ -1345,11 +1356,15 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
           audio.onerror = () => this.releaseMicAfterTts(holdId);
           await audio.play();
           return;
-        } else {
+        } else if (res.status === 503 || res.status === 404 || !res.headers.get('content-type')?.includes('json')) {
+          // no voice service here (no key, no route): browser voices for a while; any other failure (one voice,
+          // the daily budget) only sends this line to the browser voice
           this.neuralTtsAvailable = false;
+          this.neuralRetryAt = Date.now() + 180_000;
         }
       } catch {
         this.neuralTtsAvailable = false;
+        this.neuralRetryAt = Date.now() + 180_000;
       }
     }
 
@@ -1376,21 +1391,21 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
         try {
           const utter = new SpeechSynthesisUtterance(capped);
           utter.volume = this.settings.ttsVolume;
-          utter.pitch = player.voice.pitch;
           utter.rate = player.voice.rate;
           utter.lang = desiredLang;
 
-          if (voices.length > 0) {
-            const langPrefix = desiredLang.split('-')[0].toLowerCase();
-            const exactMale = voices.find(
-              (v) =>
-                v.lang.toLowerCase().startsWith(langPrefix) &&
-                /ahmet|tolga|kerem|david|mark|daniel|ryan|george|guy|james|male|thomas|pablo|antonio|henri/i.test(v.name)
-            );
-            const anyLang = voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
-            const fallbackMale = voices.find((v) => /david|mark|daniel|ryan|guy|male/i.test(v.name));
-            utter.voice = exactMale || anyLang || (isTr ? voices[0] : fallbackMale || voices[0]);
+          // every player is a man with his own accent: a male voice of his language, else his language's voice made deeper
+          const choice = pickMaleVoice(
+            voices,
+            desiredLang,
+            isTr ? 'tr-TR' : 'en-US',
+            voiceSeed(`${player.id ?? ''}${player.lastName ?? speakerLabel ?? ''}`)
+          );
+          if (choice.voice) {
+            utter.voice = choice.voice;
+            utter.lang = choice.voice.lang;
           }
+          utter.pitch = choice.male ? Math.min(player.voice.pitch, 1.05) : Math.min(player.voice.pitch, 1) * 0.65;
 
           const checkMicAfterTts = () => {
             if (this.wantListening && this.settings.enabled && !this.micPermissionBlocked && !this.micHeldForTts) {

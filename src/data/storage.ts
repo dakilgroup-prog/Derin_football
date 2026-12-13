@@ -29,7 +29,8 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
       ? 'tr'
       : 'en',
   continuousListening: true,
-  useLocalNeuralTts: false,
+  useLocalNeuralTts: true,
+  voiceSettingsRev: 1,
   useOllamaBrain: false,
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'qwen2.5:3b',
@@ -86,13 +87,19 @@ export async function loadOrCreateCareerState(): Promise<SavedCareerState> {
         saved.voiceSettings.language = DEFAULT_VOICE_SETTINGS.language;
       }
       saved.voiceSettings.continuousListening = true;
+      // the server now has neural accented voices: switch them on once (the browser's stay the fallback)
+      if ((saved.voiceSettings.voiceSettingsRev ?? 0) < 1) {
+        saved.voiceSettings.useLocalNeuralTts = true;
+        saved.voiceSettings.voiceSettingsRev = 1;
+      }
       saved.transferBudgetMillions = TRANSFER_BUDGET_MILLIONS;
-      // Looks (hair, beard, height, weight, build) come from the code's player data, not the save, so data fixes reach old saves
+      // Looks (hair, beard, height, weight, build) and voices come from the code's player data, not the save, so data fixes reach old saves
       const freshById = new Map(createWorld200PlayerPool().map((p) => [p.id, p]));
       for (const p of saved.players) {
         const fresh = freshById.get(p.id);
         if (fresh) {
           p.appearance = { ...fresh.appearance, shirtNumber: p.appearance.shirtNumber, bootColorHex: p.appearance.bootColorHex };
+          p.voice = fresh.voice; // accent and neural voice come from the code too
         }
       }
       if (!Array.isArray(saved.selectedSquadIds)) {

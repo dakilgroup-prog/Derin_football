@@ -266,7 +266,10 @@ export interface VoiceSettings {
   enabled: boolean;
   language: VoiceLanguage;
   continuousListening: boolean;
+  /** neural accented player voices from /api/tts (server: Azure Speech), browser voices as fallback */
   useLocalNeuralTts: boolean;
+  /** settings migrations applied to a saved game (1: neural voices switched on) */
+  voiceSettingsRev?: number;
   useOllamaBrain: boolean;
   ollamaUrl: string;
   ollamaModel: string;

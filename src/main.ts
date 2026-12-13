@@ -120,7 +120,7 @@ class SoccerGameApp {
       },
     });
 
-    this.voice.bindMatchCommandHandler((spoken) => this.dispatchVoiceText(spoken));
+    this.voice.bindMatchCommandHandler((spoken, alternatives) => this.dispatchVoiceText(spoken, alternatives));
 
     this.training = new TrainingSession(
       this.stadium,
@@ -248,11 +248,11 @@ class SoccerGameApp {
     requestAnimationFrame(this.animate);
   }
 
-  private dispatchVoiceText(text: string): void {
+  private dispatchVoiceText(text: string, alternatives: string[] = []): void {
     if (this.inTraining) {
       const recLabel = document.getElementById('hud-speech-rec-label');
       if (recLabel) recLabel.textContent = text;
-      this.training.handleSpeech(text);
+      this.training.handleSpeech(text, alternatives);
       return;
     }
     if (!this.inActiveMatch) return;
@@ -797,10 +797,10 @@ class SoccerGameApp {
               <option value="true" selected>Continuous Hands-Free Speech Recognition (Always On)</option>
             </select>
           </label>
-          <label>Free Neural TTS Sidecar (/api/tts)
+          <label>${vs.language === 'tr' ? 'Oyuncu sesleri' : 'Player voices'}
             <select id="vs-neural">
-              <option value="true" ${vs.useLocalNeuralTts ? 'selected' : ''}>Auto (Neural Sidecar + Browser Fallback)</option>
-              <option value="false" ${!vs.useLocalNeuralTts ? 'selected' : ''}>Browser Web Speech Synthesis Only</option>
+              <option value="true" ${vs.useLocalNeuralTts ? 'selected' : ''}>${vs.language === 'tr' ? 'Aksanlı nöral sesler (sunucu) + tarayıcı yedeği' : 'Neural accented voices (server) + browser fallback'}</option>
+              <option value="false" ${!vs.useLocalNeuralTts ? 'selected' : ''}>${vs.language === 'tr' ? 'Yalnızca tarayıcı sesleri' : 'Browser voices only'}</option>
             </select>
           </label>
           <label>General AI Brain (All Topics ≤20 Words)
@@ -1001,8 +1001,8 @@ class SoccerGameApp {
     const status = el.querySelector('#tp-status');
     if (status) {
       status.textContent = tr
-        ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Ona soru sor ya da görev ver (ör. “kaleciyle çalış”); bitince “dön” de.'
-        : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Ask him anything or give him a task (e.g. “work with the goalkeeper”); say “go back” when done.';
+        ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Ona soru sor, görev ver (ör. “kaleciyle çalış”) ya da bir arkadaşına gönder (ör. “git Saka ile konuş”); bitince “dön” de.'
+        : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Ask him anything, give him a task (e.g. “work with the goalkeeper”) or send him to a teammate (e.g. “go and talk to Saka”); say “go back” when done.';
     }
   }
 
@@ -1014,7 +1014,7 @@ class SoccerGameApp {
     roster.innerHTML = this.training.trainees
       .map((t) => {
         const badge =
-          t.state === 'talking' ? (tr ? '💬' : '💬') : t.state === 'coming' ? '🚶' : t.state === 'leaving' ? '↩' : '';
+          t.state === 'talking' ? '💬' : t.state === 'coming' ? '🚶' : t.state === 'leaving' ? '↩' : t.state === 'visiting' || t.state === 'meeting' ? '🗣️' : '';
         return `<button type="button" class="tp-player ${t.state !== 'drill' ? 'busy' : ''}" data-id="${t.profile.id}">#${t.profile.appearance.shirtNumber} ${t.profile.lastName} ${badge}</button>`;
       })
       .join('');

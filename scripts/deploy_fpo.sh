@@ -14,7 +14,8 @@
 #   Caddy sends /fpo/api/ai-* and fpo.ameborsa.com/api/ai-* to it. Its key comes from FPO_AI_KEY in the
 #   environment or in the local .env.local (git-ignored; also FPO_AI_PROVIDER, FPO_AI_MODEL, FPO_AI_PER_MIN,
 #   FPO_AI_PER_DAY, FPO_AI_DAY_CAP) and is written to /etc/fpo-ai.env (root-only). Without a local key the
-#   server keeps the one it has.
+#   server keeps the one it has. The same service speaks the players' neural voices (/api/tts, Azure Speech):
+#   FPO_TTS_KEY and FPO_TTS_REGION (also FPO_TTS_PER_MIN, FPO_TTS_PER_DAY, FPO_TTS_DAY_CHARS) travel the same way.
 set -euo pipefail
 HOST="ubuntu@18.158.68.178"
 KEY="${FPO_SSH_KEY:?set FPO_SSH_KEY to the Lightsail .pem path}"
@@ -34,15 +35,16 @@ tar -C dist -czf - . | "${SSH[@]}" 'tar -C /srv/fpo.new -xzf -'
 # server-side AI proxy: code, service, and (when given locally) its key
 echo "Installing the AI proxy ..."
 "${SSH[@]}" 'sudo mkdir -p /opt/fpo-ai && sudo chown ubuntu:ubuntu /opt/fpo-ai'
-tar -C server -czf - ai-proxy.mjs aiUpstream.mjs fpo-ai.service | "${SSH[@]}" 'tar -C /opt/fpo-ai -xzf - && sudo chown -R root:root /opt/fpo-ai && sudo chmod 755 /opt/fpo-ai && sudo chmod 644 /opt/fpo-ai/*'
+tar -C server -czf - ai-proxy.mjs aiUpstream.mjs tts.mjs fpo-ai.service | "${SSH[@]}" 'tar -C /opt/fpo-ai -xzf - && sudo chown -R root:root /opt/fpo-ai && sudo chmod 755 /opt/fpo-ai && sudo chmod 644 /opt/fpo-ai/*'
 AI_ENV=""
 if [ -n "${FPO_AI_KEY:-}" ]; then
   AI_ENV="FPO_AI_KEY=${FPO_AI_KEY}"
-  for v in FPO_AI_PROVIDER FPO_AI_MODEL FPO_AI_URL FPO_AI_PER_MIN FPO_AI_PER_DAY FPO_AI_DAY_CAP; do
+  for v in FPO_AI_PROVIDER FPO_AI_MODEL FPO_AI_URL FPO_AI_PER_MIN FPO_AI_PER_DAY FPO_AI_DAY_CAP \
+    FPO_TTS_KEY FPO_TTS_REGION FPO_TTS_PER_MIN FPO_TTS_PER_DAY FPO_TTS_DAY_CHARS; do
     if [ -n "${!v:-}" ]; then AI_ENV="${AI_ENV}"$'\n'"${v}=${!v}"; fi
   done
 elif [ -f .env.local ] && grep -q '^FPO_AI_KEY=.' .env.local; then
-  AI_ENV="$(grep -E '^FPO_AI_(KEY|PROVIDER|MODEL|URL|PER_MIN|PER_DAY|DAY_CAP)=' .env.local | tr -d '\r')"
+  AI_ENV="$(grep -E '^FPO_(AI_(KEY|PROVIDER|MODEL|URL|PER_MIN|PER_DAY|DAY_CAP)|TTS_(KEY|REGION|PER_MIN|PER_DAY|DAY_CHARS))=' .env.local | tr -d '\r')"
 fi
 if [ -n "$AI_ENV" ]; then
   # through stdin, so the key never appears on a command line
@@ -146,6 +148,24 @@ if ! grep -q 'fpo-ai-proxy' "$CF"; then
     sudo mv "$CF.new" "$CF"
     sudo systemctl reload caddy
     echo "Caddy: AI proxy routes added and reloaded."
+  else
+    sudo rm -f "$CF.new"
+    echo "Caddy: new config invalid, nothing changed." >&2
+    exit 1
+  fi
+fi
+# players' neural voices: /api/tts -> the same service
+if ! grep -q 'fpo-tts-proxy' "$CF"; then
+  sudo cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
+  sudo awk '
+    { print }
+    /^\thandle_path \/fpo\/\* \{/ && !a { print "\t\treverse_proxy /api/tts 127.0.0.1:8790 # fpo-tts-proxy"; a = 1 }
+    /^fpo\.ameborsa\.com \{/ && !b { print "\treverse_proxy /api/tts 127.0.0.1:8790 # fpo-tts-proxy"; b = 1 }
+  ' "$CF" | sudo tee "$CF.new" >/dev/null
+  if sudo caddy validate --config "$CF.new" --adapter caddyfile; then
+    sudo mv "$CF.new" "$CF"
+    sudo systemctl reload caddy
+    echo "Caddy: voice route added and reloaded."
   else
     sudo rm -f "$CF.new"
     echo "Caddy: new config invalid, nothing changed." >&2

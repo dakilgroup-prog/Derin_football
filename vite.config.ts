@@ -1,14 +1,49 @@
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import { askUpstream, cleanMessages } from './server/aiUpstream.mjs';
+import { AudioCache, azureSpeak, cleanTtsRequest } from './server/tts.mjs';
 
 /**
  * Dev-server /api/ai-chat. With FPO_AI_KEY in .env.local (git-ignored) it asks our provider like the production
  * proxy (server/ai-proxy.mjs); without a key it uses Pollinations' free tier (about one reply per 45 s per IP).
+ * Dev-server /api/tts: Azure Speech with FPO_TTS_KEY (and FPO_TTS_REGION), else the local sidecar.
  */
 function freeAiChatProxyPlugin(aiEnv: Record<string, string>): Plugin {
   return {
     name: 'fpo-free-ai-chat-proxy',
     configureServer(server) {
+      // players' neural voices: with FPO_TTS_KEY (Azure Speech) like the production proxy; without it the request
+      // goes on to the optional local sidecar (npm run tts-server) through the proxy below
+      const ttsCache = new AudioCache(200);
+      server.middlewares.use('/api/tts', (req, res, next) => {
+        if (!aiEnv.FPO_TTS_KEY) return next();
+        const r = cleanTtsRequest(new URLSearchParams((req.url || '').split('?')[1] || ''));
+        if (r.error !== undefined) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: r.error }));
+          return;
+        }
+        const cacheKey = `${r.voice}|${r.rate}|${r.text}`;
+        const cached = ttsCache.get(cacheKey);
+        const reply = (audio: Buffer) => {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'audio/mpeg');
+          res.setHeader('Content-Length', String(audio.length));
+          res.end(audio);
+        };
+        if (cached) return reply(cached);
+        void azureSpeak({ key: aiEnv.FPO_TTS_KEY, region: aiEnv.FPO_TTS_REGION || 'westeurope', voice: r.voice, text: r.text, rate: r.rate }).then(
+          (out) => {
+            if (out.audio) {
+              ttsCache.set(cacheKey, out.audio);
+              reply(out.audio);
+            } else {
+              res.statusCode = out.status || 502;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: out.error }));
+            }
+          }
+        );
+      });
       server.middlewares.use('/api/ai-chat', (req, res) => {
         if (req.method !== 'POST') {
           res.statusCode = 405;
@@ -92,7 +127,7 @@ function freeAiChatProxyPlugin(aiEnv: Record<string, string>): Plugin {
 export default defineConfig(({ mode }) => ({
   // relative base: the same build runs at https://fpo.ameborsa.com/ and https://ameborsa.com/fpo/
   base: './',
-  plugins: [freeAiChatProxyPlugin(loadEnv(mode, process.cwd(), 'FPO_AI_'))],
+  plugins: [freeAiChatProxyPlugin(loadEnv(mode, process.cwd(), ['FPO_AI_', 'FPO_TTS_']))],
   server: {
     port: 5173,
     proxy: {

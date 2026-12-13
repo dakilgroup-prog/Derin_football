@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * FPO server-side AI proxy: POST /api/ai-chat { messages, temperature } -> { reply }.
+ * FPO server-side AI proxy: POST /api/ai-chat { messages, temperature } -> { reply }, and the players' neural
+ * voices: GET /api/tts?voice=&text=&rate= -> audio/mpeg (Azure Speech, server/tts.mjs).
  * Runs on the Lightsail server behind Caddy (https://ameborsa.com/fpo/api/ai-chat and
  * https://fpo.ameborsa.com/api/ai-chat -> 127.0.0.1:8790) as the systemd service fpo-ai
  * (server/fpo-ai.service, installed by scripts/deploy_fpo.sh). No dependencies (Node >= 18).
@@ -15,6 +16,13 @@
  *   FPO_AI_PER_MIN    requests per IP per minute (default 12)
  *   FPO_AI_PER_DAY    requests per IP per day (default 300)
  *   FPO_AI_DAY_CAP    requests per day for everybody together (default 4000)
+ *   FPO_TTS_KEY       Azure Speech key for the players' neural voices (GET /api/tts?voice=&text=&rate=);
+ *                     without it /api/tts answers 503 and the game uses the browser's voices
+ *   FPO_TTS_REGION    Azure region of that key (default westeurope)
+ *   FPO_TTS_URL       endpoint override (tests)
+ *   FPO_TTS_PER_MIN   voice lines per IP per minute (default 30)
+ *   FPO_TTS_PER_DAY   voice lines per IP per day (default 600)
+ *   FPO_TTS_DAY_CHARS characters spoken per day for everybody (default 15000: the free tier's 500,000 a month)
  *
  * Our key pays for every reply, so the proxy only serves the game's pages (Origin check), keeps each request
  * small (message count and length, max_tokens), and limits requests per IP and per day. Message contents are
@@ -22,6 +30,7 @@
  */
 import http from 'node:http';
 import { askUpstream, cleanMessages, providerOf } from './aiUpstream.mjs';
+import { AudioCache, azureSpeak, cleanTtsRequest } from './tts.mjs';
 
 const env = process.env;
 const KEY = (env.FPO_AI_KEY || '').trim();
@@ -30,6 +39,9 @@ const PORT = Number(env.FPO_AI_PORT || 8790);
 const PER_MIN = Number(env.FPO_AI_PER_MIN || 12);
 const PER_DAY = Number(env.FPO_AI_PER_DAY || 300);
 const DAY_CAP = Number(env.FPO_AI_DAY_CAP || 4000);
+const TTS_KEY = (env.FPO_TTS_KEY || '').trim();
+const TTS_REGION = (env.FPO_TTS_REGION || 'westeurope').trim();
+const TTS_DAY_CHARS = Number(env.FPO_TTS_DAY_CHARS || 15000);
 const ORIGINS = new Set([
   'https://ameborsa.com',
   'https://www.ameborsa.com',
@@ -38,37 +50,73 @@ const ORIGINS = new Set([
   'http://127.0.0.1:5173',
 ]);
 
-// rate limits (in memory; reset when the service restarts)
-const perIp = new Map(); // ip -> { minute, minCount, day, dayCount }
-let day = today();
-let dayCount = 0;
-let served = 0;
-let failed = 0;
-
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function allow(ip) {
-  const d = today();
-  if (d !== day) {
-    day = d;
-    dayCount = 0;
-    perIp.clear();
+/** Rate limits in memory (reset when the service restarts): per IP per minute and per day, and a daily total. */
+function makeLimiter(perMin, perDay, dayCap) {
+  const perIp = new Map(); // ip -> { minute, minCount, dayCount }
+  const lim = { day: today(), count: 0 };
+  lim.allow = (ip, cost = 1) => {
+    const d = today();
+    if (d !== lim.day) {
+      lim.day = d;
+      lim.count = 0;
+      perIp.clear();
+    }
+    if (lim.count + cost > dayCap) return 'daily limit';
+    const minute = Math.floor(Date.now() / 60000);
+    let r = perIp.get(ip);
+    if (!r) perIp.set(ip, (r = { minute, minCount: 0, dayCount: 0 }));
+    if (r.minute !== minute) {
+      r.minute = minute;
+      r.minCount = 0;
+    }
+    if (r.minCount >= perMin || r.dayCount >= perDay) return 'too many requests';
+    r.minCount++;
+    r.dayCount++;
+    lim.count += cost;
+    return null;
+  };
+  return lim;
+}
+
+const aiLimit = makeLimiter(PER_MIN, PER_DAY, DAY_CAP);
+// voice lines: per IP in lines, the daily total in characters (what Azure counts)
+const ttsLimit = makeLimiter(Number(env.FPO_TTS_PER_MIN || 30), Number(env.FPO_TTS_PER_DAY || 600), TTS_DAY_CHARS);
+const ttsCache = new AudioCache(300);
+let served = 0;
+let failed = 0;
+let ttsServed = 0;
+let ttsFailed = 0;
+
+/** GET /api/tts?voice=fr-FR-HenriNeural&text=...&rate=1 -> audio/mpeg */
+async function handleTts(req, res, params) {
+  const origin = req.headers.origin;
+  if ((origin && !ORIGINS.has(origin)) || req.headers['sec-fetch-site'] === 'cross-site') {
+    return send(res, 403, { error: 'origin not allowed' });
   }
-  if (dayCount >= DAY_CAP) return 'daily limit';
-  const minute = Math.floor(Date.now() / 60000);
-  let r = perIp.get(ip);
-  if (!r) perIp.set(ip, (r = { minute, minCount: 0, dayCount: 0 }));
-  if (r.minute !== minute) {
-    r.minute = minute;
-    r.minCount = 0;
+  if (!TTS_KEY) return send(res, 503, { error: 'not configured' });
+  const r = cleanTtsRequest(params);
+  if (r.error) return send(res, 400, { error: r.error });
+  const cacheKey = `${r.voice}|${r.rate}|${r.text}`;
+  let audio = ttsCache.get(cacheKey);
+  if (!audio) {
+    const limited = ttsLimit.allow(clientIp(req), r.text.length);
+    if (limited) return send(res, 429, { error: limited }, { 'Retry-After': '30' });
+    const out = await azureSpeak({ key: TTS_KEY, region: TTS_REGION, voice: r.voice, text: r.text, rate: r.rate, url: env.FPO_TTS_URL });
+    if (!out.audio) {
+      ttsFailed++;
+      console.warn(`[fpo-ai] ${new Date().toISOString()} tts ${out.error}`);
+      return send(res, out.status || 502, { error: out.error });
+    }
+    audio = out.audio;
+    ttsCache.set(cacheKey, audio);
   }
-  if (r.minCount >= PER_MIN || r.dayCount >= PER_DAY) return 'too many requests';
-  r.minCount++;
-  r.dayCount++;
-  dayCount++;
-  return null;
+  ttsServed++;
+  res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'private, max-age=3600' });
+  res.end(audio);
 }
 
 function send(res, status, obj, extra = {}) {
@@ -83,9 +131,23 @@ function clientIp(req) {
 }
 
 const server = http.createServer((req, res) => {
-  const path = (req.url || '').split('?')[0].replace(/^\/fpo/, '');
+  const [rawPath, query = ''] = (req.url || '').split('?');
+  const path = rawPath.replace(/^\/fpo/, '');
   if (req.method === 'GET' && path === '/api/ai-health') {
-    send(res, 200, { ok: true, configured: !!KEY, provider: PROVIDER, today: dayCount, served, failed });
+    send(res, 200, {
+      ok: true,
+      configured: !!KEY,
+      provider: PROVIDER,
+      today: aiLimit.count,
+      served,
+      failed,
+      tts: { configured: !!TTS_KEY, region: TTS_REGION, todayChars: ttsLimit.count, served: ttsServed, failed: ttsFailed },
+    });
+    return;
+  }
+  if (path === '/api/tts') {
+    if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
+    void handleTts(req, res, new URLSearchParams(query));
     return;
   }
   if (path !== '/api/ai-chat') return send(res, 404, { error: 'not found' });
@@ -115,7 +177,7 @@ const server = http.createServer((req, res) => {
     }
     const messages = cleanMessages(body);
     if (!messages) return send(res, 400, { error: 'bad messages' });
-    const limited = allow(clientIp(req));
+    const limited = aiLimit.allow(clientIp(req));
     if (limited) return send(res, 429, { error: limited }, { 'Retry-After': '30' });
     const out = await askUpstream(messages, {
       key: KEY,
@@ -138,5 +200,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[fpo-ai] listening on 127.0.0.1:${PORT}, provider ${PROVIDER ?? 'none (no key)'}`);
+  console.log(
+    `[fpo-ai] listening on 127.0.0.1:${PORT}, provider ${PROVIDER ?? 'none (no key)'}, voices ${TTS_KEY ? `azure ${TTS_REGION}` : 'off (no key)'}`
+  );
 });

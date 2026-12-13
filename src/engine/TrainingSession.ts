@@ -16,13 +16,15 @@ import type { PlayerProfile, TeamConfig, VoiceLanguage, VoiceSettings } from '..
  *   - dribbling slalom: a loop through a line of cones and back at pace, each player with his own ball.
  * Calling a player by name (matched by sound, so names from any language work; the AI resolves the rest) brings him
  * to the camera for a close-up voice chat: the AI answers in character and also reads instructions in the coach's
- * words ("go back", "work with the goalkeeper", "do some passing" …), which send him back or to another drill.
+ * words ("go back", "work with the goalkeeper", "do some passing" …), which send him back or to another drill,
+ * or over to a teammate ("go and talk to Saka", "tell Rice to press higher"): he walks to him, passes the message
+ * on, the teammate answers, and both go back to their drills.
  * Lip sync, blinks, expressions, hand and head gestures animate him while he talks. The match engine
  * is idle meanwhile; this class owns its own athletes, balls and the camera, and renders through StadiumRenderer.
  */
 
 type Drill = 'keeper' | 'shoot' | 'pass' | 'slalom';
-type TraineeState = 'drill' | 'coming' | 'talking' | 'leaving';
+type TraineeState = 'drill' | 'coming' | 'talking' | 'leaving' | 'visiting' | 'meeting';
 type ShooterState = 'toBall' | 'dribble' | 'hold' | 'shoot' | 'return';
 type KeeperState = 'ready' | 'dive' | 'hold' | 'getup' | 'fetch' | 'pickup' | 'carry' | 'punt' | 'return';
 
@@ -66,6 +68,20 @@ interface Trainee {
   rejoining: boolean;
   // passing
   passRunTo: 'A' | 'B' | null;
+}
+
+/** a player sent over to a teammate by the coach */
+interface Visit {
+  from: Trainee;
+  to: Trainee;
+  /** what he says to the teammate (the coach's words passed on); null: a greeting */
+  message: string | null;
+  phase: 'walk' | 'talk';
+  startedAt: number;
+  talkAt: number;
+  said: boolean;
+  replyAsked: boolean;
+  repliedAt: number;
 }
 
 interface PassDrill {
@@ -145,6 +161,11 @@ const QUICK_DISMISS_RX =
 const CALL_WORDS_RX = /\b(gel|buraya gel|yanima gel|bakar misin|come|come here|over here|here)\b/g;
 const CALL_WORD_RX = /\b(gel|gelsene|buraya|yanima|bakar misin|come|over here|here|hey)\b/;
 const KEEPER_RX = /\b(kaleci|keeper|goalkeeper|goalie|gk)\b/;
+/** words that call a player over to the coach (not "hey", which also starts other sentences) */
+const SUMMON_RX = /\b(come|gel|gelsene|buraya|yanima)\b/;
+/** "go and talk to …", "tell … to …", "X ile konuş", "X'in yanına git" (with a teammate's name in the words) */
+const GO_TO_RX =
+  /\b(go|walk|run|head|jog|pop)\b.*\b(to|with|see|over)\b|\b(talk|speak|chat)\s+(to|with)\b|\b(tell|ask|help|remind|show)\b|\b(konus|konuss|soyle|sor|yardim)\w*|\byanina\b|\bgit\b/;
 
 type DrillWord = 'finishing' | 'passing' | 'dribbling';
 const DRILL_OF: Record<DrillWord, Drill> = { finishing: 'shoot', passing: 'pass', dribbling: 'slalom' };
@@ -243,6 +264,13 @@ export class TrainingSession {
   private queuedAsk: string | null = null;
   /** the talker goes back to training once his answer is said (clock time; -1 = stays) */
   private leaveAt = -1;
+  /** where the talker goes when he leaves: a teammate the coach sent him to */
+  private pendingVisit: { target: Trainee; message: string | null } | null = null;
+  /** a teammate named in "go and talk to …" (the AI is told; without an AI he goes anyway) */
+  private goToHint: Trainee | null = null;
+  private visit: Visit | null = null;
+  /** the visited teammate's answers (no memory) */
+  private pairAi = new OpenDomainAiEngine();
 
   // camera
   private camPos = new THREE.Vector3(18, 16, -44);
@@ -340,6 +368,8 @@ export class TrainingSession {
     this.addCones();
     this.callbacks.onRosterChanged();
     this.callbacks.onStatus(this.hintText());
+    // work out how every name sounds now, not when the coach first calls someone
+    matchName('warm up', this.nameCandidates());
   }
 
   public stop(): void {
@@ -356,6 +386,9 @@ export class TrainingSession {
     this.shotInFlight = null;
     this.talker = null;
     this.pendingQuestion = null;
+    this.pendingVisit = null;
+    this.goToHint = null;
+    this.visit = null;
     this.resetAsk();
     this.group.clear();
     this.stadium.scene.remove(this.group);
@@ -466,11 +499,14 @@ export class TrainingSession {
       b.lastPos.copy(b.pos);
     }
     this.updateFace();
-    // an instruction was answered: he leaves when he has finished saying so
+    this.stepVisitTalk();
+    // an instruction was answered: he leaves when he has finished saying so (to his drill, or to a teammate)
     const tk = this.talker;
     if (tk && this.leaveAt > 0 && this.clock > this.leaveAt && ((!this.voice.speakingTts && !tk.athlete.isSpeaking) || this.clock > this.leaveAt + 9)) {
       this.leaveAt = -1;
-      this.dismiss(false);
+      const pv = this.pendingVisit;
+      if (pv && this.trainees.includes(pv.target) && pv.target !== tk) this.startVisit(tk, pv.target, pv.message);
+      else this.dismiss(false);
     }
     this.updateCamera(dt);
     this.stadium.updateAndRender(dt, this.shotInFlight?.pos ?? this.gkBall?.pos ?? BAG);
@@ -478,6 +514,12 @@ export class TrainingSession {
 
   private lookTarget(t: Trainee, camPos: THREE.Vector3): THREE.Vector3 | null {
     if (t === this.talker && (t.state === 'talking' || t.state === 'coming')) return camPos;
+    const v = this.visit;
+    if (v && (t === v.from || t === v.to) && (t.state === 'visiting' || t.state === 'meeting')) {
+      const o = t === v.from ? v.to : v.from;
+      if (t === v.to && v.from.pos.distanceTo(t.pos) > 9) return null;
+      return new THREE.Vector3(o.pos.x, 1.6, o.pos.z);
+    }
     if (t.state !== 'drill') return null;
     if (t.drill === 'keeper') {
       if (this.gkBall && this.gkState !== 'carry' && this.gkState !== 'punt') return this.gkBall.pos;
@@ -1178,6 +1220,16 @@ export class TrainingSession {
       const cam = this.stadium.camera.position;
       this.turnToward(t, Math.atan2(cam.x - t.pos.x, cam.z - t.pos.z), dt, 4);
       if (!t.athlete.isOneShotActive) t.athlete.setClip('Idle', 0.85, false);
+    } else if (t.state === 'visiting') {
+      this.stepVisitor(t, dt);
+    } else if (t.state === 'meeting') {
+      const v = this.visit;
+      if (!v || v.to !== t) {
+        t.state = 'leaving';
+        return;
+      }
+      this.faceToward(t, v.from.pos, dt, 5);
+      if (!t.athlete.isOneShotActive) t.athlete.setClip('Idle', 0.9, false);
     } else if (t.state === 'leaving') {
       const back = this.drillSpot(t);
       const d = this.moveToward(t, back, 4.8, dt);
@@ -1209,8 +1261,12 @@ export class TrainingSession {
     const t = this.trainees.find((x) => x.profile.id === id);
     if (!t) return;
     if (this.talker && this.talker !== t) this.dismiss(false);
+    // called away from a visit: the visit ends, the other one goes back to his drill
+    if (this.visit && (this.visit.from === t || this.visit.to === t)) this.endVisit();
     this.talker = t;
     this.leaveAt = -1;
+    this.pendingVisit = null;
+    this.goToHint = null;
     this.resetAsk();
     this.ai = new OpenDomainAiEngine(); // fresh conversation memory per player
     this.pendingQuestion = question;
@@ -1219,13 +1275,7 @@ export class TrainingSession {
       return;
     }
     t.state = 'coming';
-    // whatever he is doing, he leaves the ball where it is and walks over
-    this.releaseBalls(t);
-    t.passRunTo = null;
-    if (this.passDrill?.passer === t) {
-      this.passDrill.passer = null;
-      this.passDrill.kickAt = -1;
-    }
+    this.pullOut(t);
     this.say(t, this.pick(this.lang === 'tr' ? ['Geliyorum hocam!', 'Hemen geliyorum!'] : ['Coming, coach!', 'On my way!']), 0.3);
     this.callbacks.onRosterChanged();
     this.callbacks.onStatus(this.lang === 'tr' ? `${t.profile.fullName} geliyor…` : `${t.profile.fullName} is coming over…`);
@@ -1242,10 +1292,138 @@ export class TrainingSession {
     t.state = 'leaving';
     this.talker = null;
     this.leaveAt = -1;
+    this.pendingVisit = null;
+    this.goToHint = null;
     this.resetAsk();
     this.pendingQuestion = null;
     this.callbacks.onRosterChanged();
     this.callbacks.onStatus(this.hintText());
+  }
+
+  /** whatever he is doing, he leaves the ball where it is (called over, or visited by a teammate) */
+  private pullOut(t: Trainee): void {
+    this.releaseBalls(t);
+    t.passRunTo = null;
+    if (this.passDrill?.passer === t) {
+      this.passDrill.passer = null;
+      this.passDrill.kickAt = -1;
+    }
+  }
+
+  // ---- sent to a teammate ----
+
+  /** The talker walks over to a teammate to pass on the coach's words. */
+  private startVisit(t: Trainee, target: Trainee, message: string | null): void {
+    t.athlete.setTalkGestures?.(false);
+    this.talker = null;
+    this.leaveAt = -1;
+    this.pendingVisit = null;
+    this.goToHint = null;
+    this.pendingQuestion = null;
+    this.resetAsk();
+    if (this.visit) this.endVisit();
+    if (target.state !== 'drill' && target.state !== 'leaving') {
+      // the teammate is busy (with the coach): back to work instead
+      t.state = 'leaving';
+      this.callbacks.onRosterChanged();
+      this.callbacks.onStatus(this.hintText());
+      return;
+    }
+    t.state = 'visiting';
+    this.visit = { from: t, to: target, message, phase: 'walk', startedAt: this.clock, talkAt: -1, said: false, replyAsked: false, repliedAt: -1 };
+    this.callbacks.onRosterChanged();
+    this.callbacks.onStatus(
+      this.lang === 'tr'
+        ? `${t.profile.fullName}, ${target.profile.fullName} ile konuşmaya gidiyor…`
+        : `${t.profile.fullName} is going over to talk to ${target.profile.fullName}…`
+    );
+  }
+
+  private stepVisitor(t: Trainee, dt: number): void {
+    const v = this.visit;
+    if (!v || v.from !== t) {
+      t.state = 'leaving';
+      return;
+    }
+    const to = v.to;
+    if (v.phase === 'walk') {
+      // stand 1.15 m in front of him, on the side he comes from
+      const dx = t.pos.x - to.pos.x, dz = t.pos.z - to.pos.z;
+      const dl = Math.hypot(dx, dz) || 1;
+      const spot = this.tmpV3.set(to.pos.x + (dx / dl) * 1.15, 0, to.pos.z + (dz / dl) * 1.15);
+      const d = this.moveToward(t, spot, dl > 5 ? 4.2 : 1.5, dt);
+      this.locomotion(t, d > 0.08 ? (dl > 5 ? 4.2 : 1.5) : 0);
+      // close by: the teammate stops what he is doing and waits for him
+      if (to.state === 'drill' && dl < 7) {
+        this.pullOut(to);
+        to.state = 'meeting';
+        this.callbacks.onRosterChanged();
+      }
+      if (d < 0.1 && to.state === 'meeting') {
+        v.phase = 'talk';
+        v.talkAt = this.clock;
+      }
+      if (this.clock - v.startedAt > 40) this.endVisit(); // could not reach him
+    } else {
+      this.faceToward(t, to.pos, dt, 5);
+      if (!t.athlete.isOneShotActive) t.athlete.setClip('Idle', 0.9, false);
+    }
+  }
+
+  /** The two talk: the message, the teammate's answer, then both go back to their drills. */
+  private stepVisitTalk(): void {
+    const v = this.visit;
+    if (!v || v.phase !== 'talk') return;
+    const busy = this.voice.speakingTts || v.from.athlete.isSpeaking || v.to.athlete.isSpeaking;
+    const tr = this.lang === 'tr';
+    if (!v.said) {
+      if (this.clock - v.talkAt < 0.5) return;
+      v.said = true;
+      v.from.athlete.setTalkGestures?.(true);
+      const first = v.to.profile.firstName || v.to.profile.lastName;
+      this.say(
+        v.from,
+        v.message || (tr ? `${first}, hoca seninle konuşmamı istedi. Nasıl gidiyor?` : `Hey ${first}, the coach sent me over. How's it going?`),
+        0.45
+      );
+    } else if (!v.replyAsked && !busy && this.clock - v.talkAt > 1.5) {
+      v.replyAsked = true;
+      void this.teammateReply(v);
+    } else if (v.repliedAt > 0 && !busy && this.clock - v.repliedAt > 1.5) {
+      this.endVisit();
+    }
+    if (v === this.visit && this.clock - v.talkAt > 35) this.endVisit();
+  }
+
+  private async teammateReply(v: Visit): Promise<void> {
+    const tr = this.lang === 'tr';
+    const p = v.to.profile;
+    const heard = v.message || (tr ? 'Hoca seninle konuşmamı istedi.' : 'The coach sent me over to talk to you.');
+    const system =
+      `You are ${p.fullName}, a ${p.age}-year-old ${p.nationality} footballer (${p.primaryPosition}, personality: ${p.personality}), ` +
+      `at training with ${this.teamName}. Your teammate ${v.from.profile.fullName} has just come over from the coach and says what is in ` +
+      `the user message. Answer him in character, in ${tr ? 'Turkish (Türkçe)' : 'English'}, 5 to 14 words, plain spoken words, no emojis, ` +
+      `nothing but your words.`;
+    const out = await withTimeout(this.pairAi.askRaw(system, heard, this.getSettings(), false), 10000);
+    if (this.visit !== v) return;
+    let reply = out && !out.includes('{') ? cleanAndCapWords(out.replace(/^["“]|["”]$/g, ''), 16) : '';
+    if (!reply) reply = this.pick(tr ? ['Tamam, anladım. Sağ ol!', 'Olur, hemen hallederim.', 'Tamamdır, hocaya selam söyle!'] : ['Got it, thanks mate!', "Okay, I'll sort it out.", 'Cheers, tell the coach no problem.']);
+    v.from.athlete.setTalkGestures?.(false);
+    v.to.athlete.setTalkGestures?.(true);
+    this.say(v.to, reply, 0.5);
+    v.repliedAt = this.clock;
+  }
+
+  private endVisit(): void {
+    const v = this.visit;
+    if (!v) return;
+    this.visit = null;
+    for (const t of [v.from, v.to]) {
+      t.athlete.setTalkGestures?.(false);
+      if (t.state === 'visiting' || t.state === 'meeting') t.state = 'leaving';
+    }
+    this.callbacks.onRosterChanged();
+    if (!this.talker) this.callbacks.onStatus(this.hintText());
   }
 
   public get talkingPlayer(): PlayerProfile | null {
@@ -1253,14 +1431,27 @@ export class TrainingSession {
   }
 
   /** Voice or typed text. Returns true when the training session used it. */
-  public handleSpeech(raw: string): boolean {
+  public handleSpeech(raw: string, alternatives: string[] = []): boolean {
     if (!this.active) return false;
     const norm = normalize(raw);
     if (norm.length < 2) return true;
     const talker = this.talker;
     const calling = CALL_WORD_RX.test(norm);
+    const heard = [raw, ...alternatives];
+    // "go and talk to Saka": a teammate's name in an instruction for the player at the camera is not a call
+    if (talker && (talker.state === 'talking' || talker.state === 'coming') && !SUMMON_RX.test(norm) && GO_TO_RX.test(norm)) {
+      const mt = matchName(heard, this.nameCandidates(talker), 0.8, this.lang);
+      const target = mt ? this.trainees.find((t) => t.profile.id === mt.id) ?? null : KEEPER_RX.test(norm) && this.keeper !== talker ? this.keeper : null;
+      if (target) {
+        this.goToHint = target;
+        // still on his way over: he hears it when he gets here
+        if (talker.state === 'coming') this.pendingQuestion = raw;
+        else void this.askTalker(raw);
+        return true;
+      }
+    }
     // a name by sound; while someone is talking it has to be clearer (or come with "come here")
-    const m = matchName(raw, this.nameCandidates(), talker ? (calling ? 0.8 : 0.88) : 0.76);
+    const m = matchName(heard, this.nameCandidates(), talker ? (calling ? 0.84 : 0.88) : 0.8, this.lang);
     let named = m ? this.trainees.find((t) => t.profile.id === m.id) ?? null : null;
     if (!named && calling && KEEPER_RX.test(norm) && norm.split(' ').length <= 5) named = this.keeper;
 
@@ -1289,12 +1480,16 @@ export class TrainingSession {
     return true;
   }
 
-  private nameCandidates(): NameCandidate[] {
-    return this.trainees.map((t) => ({
-      id: t.profile.id,
-      names: [t.profile.lastName, t.profile.firstName, t.profile.fullName],
-      shirtNumber: t.profile.appearance.shirtNumber,
-    }));
+  private nameCandidates(except: Trainee | null = null): NameCandidate[] {
+    return this.trainees
+      .filter((t) => t !== except)
+      .map((t) => ({
+        id: t.profile.id,
+        names: [t.profile.lastName, t.profile.firstName, t.profile.fullName],
+        shirtNumber: t.profile.appearance.shirtNumber,
+        nationality: t.profile.nationality,
+        lang: t.profile.voice?.lang,
+      }));
   }
 
   /** Asks the AI which player a misheard name means, then calls him. */
@@ -1421,7 +1616,9 @@ export class TrainingSession {
     const lang = this.lang;
     t.athlete.showSpeechBubble('…', 1.2);
     const p = t.profile;
-    const mates = this.trainees.filter((x) => x !== t).map((x) => `${x.profile.fullName} (${x.profile.primaryPosition})`).join(', ');
+    const others = this.trainees.filter((x) => x !== t);
+    const mates = others.map((x, i) => `${i + 1}: ${x.profile.fullName} (${x.profile.primaryPosition}${x.drill === 'keeper' ? ', goalkeeper' : ''})`).join('; ');
+    const hint = this.goToHint && others.includes(this.goToHint) ? this.goToHint : null;
     const drillText =
       t.drill === 'shoot' ? 'finishing practice against the keeper' : t.drill === 'pass' ? 'the pass-and-follow drill' : t.drill === 'keeper' ? 'goalkeeper shot-stopping' : 'the dribbling slalom through cones';
     const allowed = this.allowedDrills(t);
@@ -1429,9 +1626,12 @@ export class TrainingSession {
     const system = [
       `You are ${p.fullName}, a ${p.age}-year-old ${p.nationality} footballer (${p.primaryPosition}, personality: ${p.personality}).`,
       `It is a training session at DERIN FIELD with ${this.teamName}. Your coach called you over from ${drillText} and talks to you face to face;`,
-      `his words come from speech recognition, so expect small mistakes. Teammates at training: ${mates}.`,
+      `his words come from speech recognition, so expect small mistakes (names especially). Teammates at training, numbered: ${mates}.`,
+      hint ? `He mentioned your teammate ${hint.profile.fullName} (number ${others.indexOf(hint) + 1}).` : '',
       `First decide whether his words are an instruction for you, then answer him in character.`,
-      `Reply with ONLY one JSON object and nothing else: {"action": "none" | "go_back" | "drill", "drill": ${allowed.length ? allowed.map((d) => `"${d}"`).join(' | ') + ' | null' : 'null'}, "reply": "..."}.`,
+      `Reply with ONLY one JSON object and nothing else: {"action": "none" | "go_back" | "drill" | "go_to", "drill": ${allowed.length ? allowed.map((d) => `"${d}"`).join(' | ') + ' | null' : 'null'}, "player": <teammate number> | null, "message": "..." | null, "reply": "..."}.`,
+      `"go_to": he sends you over to a teammate (go and talk to him, tell or ask him something, help him, give him a message); ` +
+        `"player" is that teammate's number and "message" what you say to him when you get there: start with his first name and pass on the coach's words, in ${langName}, 5 to 15 words.`,
       `"go_back": he sends you back to training, tells you to carry on or get back to work, or ends the chat.`,
       allowed.length
         ? `"drill": he tells you to do a particular exercise; pick the closest drill: "finishing" = shooting, finishing, working with or testing the goalkeeper; ` +
@@ -1451,9 +1651,14 @@ export class TrainingSession {
     let reply: string | null = null;
     let action = 'none';
     let drill: DrillWord | null = null;
+    let goTo: Trainee | null = null;
+    let message: string | null = null;
     if (cmd) {
       action = String(cmd.action ?? 'none');
       drill = typeof cmd.drill === 'string' && cmd.drill in DRILL_OF ? (cmd.drill as DrillWord) : null;
+      const n = Number(cmd.player);
+      if (action === 'go_to' && Number.isInteger(n) && n >= 1 && n <= others.length) goTo = others[n - 1];
+      if (typeof cmd.message === 'string' && cmd.message.trim()) message = cleanAndCapWords(cmd.message, 18) || null;
       const r = typeof cmd.reply === 'string' ? cmd.reply : '';
       if (r.includes('[SKIP]')) return; // not meant for him (the "…" bubble fades by itself)
       reply = cleanAndCapWords(r, 20) || null;
@@ -1464,7 +1669,11 @@ export class TrainingSession {
       const li = localIntent(normalize(text));
       action = li.action;
       drill = li.drill && allowed.includes(li.drill) ? li.drill : null;
-      if (action === 'go_back') reply = this.pick(lang === 'tr' ? ['Tamam hocam, antrenmana dönüyorum!', 'Emredersiniz hocam!'] : ['Okay coach, back to work!', 'Sure thing, boss!']);
+      if (hint) {
+        action = 'go_to';
+        goTo = hint;
+        reply = lang === 'tr' ? `Tamam hocam, hemen ${hint.profile.lastName} ile konuşuyorum.` : `Sure coach, I'll go and talk to ${hint.profile.lastName}.`;
+      } else if (action === 'go_back') reply = this.pick(lang === 'tr' ? ['Tamam hocam, antrenmana dönüyorum!', 'Emredersiniz hocam!'] : ['Okay coach, back to work!', 'Sure thing, boss!']);
       else if (action === 'drill' && drill) {
         const what = lang === 'tr'
           ? { finishing: 'bitiricilik çalışmasına', passing: 'pas çalışmasına', dribbling: 'top sürme çalışmasına' }[drill]
@@ -1489,12 +1698,21 @@ export class TrainingSession {
       this.ai.remember(text, reply);
     }
     this.say(t, reply, 0.35, lang);
-    this.applyIntent(t, action, drill, allowed);
+    // "go and talk to X" heard with X's name: he goes even if the AI only answered
+    if (!goTo && hint && (action === 'none' || action === 'go_to')) {
+      action = 'go_to';
+      goTo = hint;
+    }
+    this.goToHint = null;
+    this.applyIntent(t, action, drill, allowed, goTo, message);
   }
 
-  /** an instruction in the coach's words: another drill and/or back to training once the answer is said */
-  private applyIntent(t: Trainee, action: string, drill: DrillWord | null, allowed: DrillWord[]): void {
-    if (action === 'drill' && drill && allowed.includes(drill)) {
+  /** an instruction in the coach's words: another drill, a teammate to go to, or back to training once the answer is said */
+  private applyIntent(t: Trainee, action: string, drill: DrillWord | null, allowed: DrillWord[], goTo: Trainee | null = null, message: string | null = null): void {
+    if (action === 'go_to' && goTo && goTo !== t) {
+      this.pendingVisit = { target: goTo, message };
+      this.leaveAt = this.clock + 1.2;
+    } else if (action === 'drill' && drill && allowed.includes(drill)) {
       this.assignDrill(t, DRILL_OF[drill]);
       this.leaveAt = this.clock + 1.2;
     } else if (action === 'go_back') {
@@ -1513,6 +1731,7 @@ export class TrainingSession {
       t.athlete.speak?.(spoken, ll, rate) ?? null
     );
     if (t === this.talker) this.callbacks.onStatus(`💬 ${t.profile.fullName}: “${text}”`);
+    else if (!this.talker && this.visit && (t === this.visit.from || t === this.visit.to)) this.callbacks.onStatus(`🗣️ ${t.profile.fullName}: “${text}”`);
   }
 
   private speakShort(t: Trainee | null, lines: string[]): void {
@@ -1526,8 +1745,8 @@ export class TrainingSession {
 
   private hintText(): string {
     return this.lang === 'tr'
-      ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Ona soru sor ya da görev ver (ör. “kaleciyle çalış”); bitince “dön” de.'
-      : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Ask him anything or give him a task (e.g. “work with the goalkeeper”); say “go back” when done.';
+      ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Ona soru sor, görev ver (ör. “kaleciyle çalış”) ya da bir arkadaşına gönder (ör. “git Saka ile konuş”); bitince “dön” de.'
+      : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Ask him anything, give him a task (e.g. “work with the goalkeeper”) or send him to a teammate (e.g. “go and talk to Saka”); say “go back” when done.';
   }
 
   /** the talker's face: friendly while listening, thoughtful while the AI answers, lively while he speaks */
@@ -1559,6 +1778,24 @@ export class TrainingSession {
       wantPos.set(TALK_SPOT.x - 0.6, 1.65, TALK_SPOT.z - 3.2);
       wantLook.set(t.pos.x, 1.3, t.pos.z);
       fov = 42;
+    } else if (this.visit) {
+      const v = this.visit;
+      const a = v.from.pos, b = v.to.pos;
+      if (v.phase === 'talk') {
+        // the two side by side in the frame, from the stand side of the pitch
+        const ax = b.x - a.x, az = b.z - a.z;
+        const al = Math.hypot(ax, az) || 1;
+        let px = -az / al, pz = ax / al;
+        if (pz > 0) { px = -px; pz = -pz; }
+        wantLook.set((a.x + b.x) / 2, 1.45, (a.z + b.z) / 2);
+        wantPos.set(wantLook.x + px * 4.4, 1.8, wantLook.z + pz * 4.4);
+        fov = 38;
+      } else {
+        // following him on his way over, the teammate in view
+        wantLook.set(a.x + (b.x - a.x) * 0.25, 1.2, a.z + (b.z - a.z) * 0.25);
+        wantPos.set(a.x - 4, 4.2, a.z - 10.5);
+        fov = 42;
+      }
     } else {
       // the camera visits the drills in turn (finishing, passing, slalom, the whole session), drifting slowly
       const shots: Array<[number, number, number, number, number, number]> = [
