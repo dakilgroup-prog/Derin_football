@@ -25,6 +25,8 @@ import { VoiceCoachSystem } from './voice/VoiceCoachSystem';
 import { ScoutingAndTeamStudio } from './ui/ScoutingAndTeamStudio';
 import { buildShieldSvgHtml, TransferAndUniformStudio } from './ui/TransferAndUniformStudio';
 import { deriveTeamShortCode } from './data/worldPlayers200';
+import { addAliases, aliasFromHeard, clearAliases, getAliases } from './voice/nameAliases';
+import { matchName } from './voice/NameMatcher';
 
 const CAMERA_MODES: CameraMode[] = ['broadcast', 'follow', 'closeup', 'tactical', 'sideline'];
 
@@ -44,6 +46,8 @@ class SoccerGameApp {
   private training!: TrainingSession;
   private inTraining = false;
   private trainingPanel: HTMLElement | null = null;
+  /** "Teach a name": id null = waiting for the coach to pick the player; then his name is listened for 3 times */
+  private teach: { id: string | null; attempts: string[]; aliases: string[]; timer: number } | null = null;
   /** voice settings before training forced speech on (restored when training ends) */
   private trainingVoiceRestore: { enabled: boolean; ttsVolume: number; language: VoiceLanguage; langChanged: boolean } | null = null;
   /** on-screen joystick + buttons, created only on touch devices */
@@ -249,6 +253,10 @@ class SoccerGameApp {
   }
 
   private dispatchVoiceText(text: string, alternatives: string[] = []): void {
+    if (this.inTraining && this.teach?.id) {
+      this.captureTeachAttempt(text, alternatives);
+      return;
+    }
     if (this.inTraining) {
       const recLabel = document.getElementById('hud-speech-rec-label');
       if (recLabel) recLabel.textContent = text;
@@ -956,6 +964,7 @@ class SoccerGameApp {
   }
 
   private exitTraining(): void {
+    this.endTeach();
     this.leaveTrainingScene();
     // back to the menus with the match running behind them, as after start-up
     this.launchMatch();
@@ -976,9 +985,11 @@ class SoccerGameApp {
     el.innerHTML = `
       <div class="tp-head">
         <b>🏃 ${tr ? 'Antrenman' : 'Training'} · DERIN FIELD</b>
+        <button type="button" id="tp-teach-btn" class="hud-pill-btn" title="${tr ? 'Ses tanıyıcı bir ismi anlamıyorsa: adı birkaç kez söyle, nasıl yazdığını öğrensin' : 'If the recogniser does not get a name: say it a few times so the game learns how it is written'}">🎓 ${tr ? 'İsim öğret' : 'Teach a name'}</button>
         <button type="button" id="tp-exit" class="hud-pill-btn danger">⏹ ${tr ? 'Çık' : 'Exit'}</button>
       </div>
       <div id="tp-status" class="tp-status"></div>
+      <div id="tp-teach" class="tp-status hidden"></div>
       <div id="tp-roster" class="tp-roster"></div>
       <form id="tp-form" class="tp-form">
         <input id="tp-input" type="text" autocomplete="off" placeholder="${tr ? 'Oyuncuya yaz ya da konuş…' : 'Type or speak to the player…'}" />
@@ -987,6 +998,7 @@ class SoccerGameApp {
       <button type="button" id="tp-dismiss" class="hud-pill-btn tp-dismiss hidden">↩ ${tr ? 'Antrenmana dön' : 'Back to training'}</button>`;
     el.classList.remove('hidden');
     el.querySelector('#tp-exit')?.addEventListener('click', () => this.exitTraining());
+    el.querySelector('#tp-teach-btn')?.addEventListener('click', () => this.startTeach());
     el.querySelector('#tp-dismiss')?.addEventListener('click', () => this.training.dismiss(true));
     const form = el.querySelector('#tp-form') as HTMLFormElement;
     const input = el.querySelector('#tp-input') as HTMLInputElement;
@@ -1015,13 +1027,149 @@ class SoccerGameApp {
       .map((t) => {
         const badge =
           t.state === 'talking' ? '💬' : t.state === 'coming' ? '🚶' : t.state === 'leaving' ? '↩' : t.state === 'visiting' || t.state === 'meeting' ? '🗣️' : '';
-        return `<button type="button" class="tp-player ${t.state !== 'drill' ? 'busy' : ''}" data-id="${t.profile.id}">#${t.profile.appearance.shirtNumber} ${t.profile.lastName} ${badge}</button>`;
+        const taught = getAliases(t.profile.id).length ? ' 🎓' : '';
+        return `<button type="button" class="tp-player ${t.state !== 'drill' ? 'busy' : ''}" data-id="${t.profile.id}">#${t.profile.appearance.shirtNumber} ${t.profile.lastName}${taught} ${badge}</button>`;
       })
       .join('');
     roster.querySelectorAll<HTMLButtonElement>('.tp-player').forEach((b) =>
-      b.addEventListener('click', () => this.training.callPlayer(b.dataset.id!))
+      b.addEventListener('click', () => {
+        if (this.teach && !this.teach.id) this.beginTeachFor(b.dataset.id!);
+        else this.training.callPlayer(b.dataset.id!);
+      })
     );
     document.getElementById('tp-dismiss')?.classList.toggle('hidden', !talking);
+  }
+
+  // ---------- Teach a name ----------
+  // The browser's recogniser writes some names as other words ("camel" for Yamal). The coach says the name 3 times;
+  // what the recogniser wrote is kept as that player's alias (voice/nameAliases.ts) and calls him from then on.
+
+  private startTeach(): void {
+    this.endTeach();
+    this.teach = { id: null, attempts: [], aliases: [], timer: 0 };
+    const tr = this.state.voiceSettings.language === 'tr';
+    this.renderTeach(tr ? 'Hangi oyuncunun adını öğreteceksin? Aşağıdaki listeden seç.' : 'Which player\'s name? Pick him in the list below.');
+  }
+
+  private beginTeachFor(id: string): void {
+    if (!this.teach) return;
+    this.teach.id = id;
+    this.teach.attempts = [];
+    this.teach.aliases = [];
+    this.renderTeachListening();
+    this.armTeachTimeout();
+  }
+
+  private armTeachTimeout(): void {
+    if (!this.teach) return;
+    window.clearTimeout(this.teach.timer);
+    this.teach.timer = window.setTimeout(() => {
+      if (!this.teach?.id) return;
+      const tr = this.state.voiceSettings.language === 'tr';
+      if (this.teach.attempts.length) this.finishTeach();
+      else this.renderTeach(tr ? 'Ses duyulmadı. Mikrofon açık mı (Speech: ON)? Tekrar denemek için 🎓 İsim öğret.' : 'No speech heard. Is the microphone on (Speech: ON)? Press 🎓 Teach a name to try again.', true);
+    }, 20000);
+  }
+
+  private captureTeachAttempt(text: string, alternatives: string[]): void {
+    const t = this.teach;
+    if (!t?.id) return;
+    t.attempts.push(text);
+    // the recogniser's best guess and its runner-up: both are ways it writes this name
+    for (const h of [text, ...alternatives.slice(0, 1)]) {
+      const a = aliasFromHeard(h);
+      if (a && !t.aliases.includes(a)) t.aliases.push(a);
+    }
+    if (t.attempts.length >= 3) this.finishTeach();
+    else {
+      this.renderTeachListening();
+      this.armTeachTimeout();
+    }
+  }
+
+  private finishTeach(): void {
+    const t = this.teach;
+    if (!t?.id) return;
+    window.clearTimeout(t.timer);
+    const tr = this.state.voiceSettings.language === 'tr';
+    const lang = tr ? 'tr' : 'en';
+    const player = this.training.trainees.find((x) => x.profile.id === t.id);
+    const name = player?.profile.lastName ?? '?';
+    const plain = this.training.nameCandidates().map((c) => ({ ...c, aliases: [] }));
+    const others = plain.filter((c) => c.id !== t.id);
+    const keep: string[] = [];
+    const notes: string[] = [];
+    for (const a of t.aliases) {
+      // already understood as him without help: nothing to teach
+      const own = matchName(a, plain, 0.8, lang);
+      if (own?.id === t.id && own.score >= 0.95) continue;
+      keep.push(a);
+      const other = matchName(a, others, 0.85, lang);
+      const otherName = other && this.training.trainees.find((x) => x.profile.id === other.id)?.profile.lastName;
+      if (otherName) notes.push(tr ? `“${a}” ${otherName} gibi de duyuluyordu; artık ${name} demek.` : `“${a}” also sounded like ${otherName}; it now means ${name}.`);
+    }
+    const added = addAliases(t.id, keep);
+    const all = getAliases(t.id);
+    const heard = t.attempts.map((x) => `“${x}”`).join(', ');
+    let msg: string;
+    if (keep.length) {
+      msg = tr
+        ? `Duyulan: ${heard}. ${name} için kaydedildi: ${all.map((x) => `“${x}”`).join(', ')}${added.length ? '' : ' (zaten vardı)'}. Artık bunları söyleyince ${name} gelir.`
+        : `Heard: ${heard}. Saved for ${name}: ${all.map((x) => `“${x}”`).join(', ')}${added.length ? '' : ' (already known)'}. Saying any of these now calls ${name}.`;
+    } else {
+      msg = tr
+        ? `Duyulan: ${heard}. Tanıyıcı ${name} adını zaten doğru yazıyor; öğretecek bir şey yok.`
+        : `Heard: ${heard}. The recogniser already writes ${name}'s name well enough; nothing to teach.`;
+    }
+    if (notes.length) msg += ' ' + notes.join(' ');
+    this.teach = null;
+    this.renderTeach(msg, true, t.id);
+    this.renderTrainingRoster();
+  }
+
+  private endTeach(): void {
+    if (this.teach) window.clearTimeout(this.teach.timer);
+    this.teach = null;
+    document.getElementById('tp-teach')?.classList.add('hidden');
+  }
+
+  private renderTeachListening(): void {
+    const t = this.teach;
+    if (!t?.id) return;
+    const tr = this.state.voiceSettings.language === 'tr';
+    const name = this.training.trainees.find((x) => x.profile.id === t.id)?.profile.lastName ?? '?';
+    const heard = t.attempts.length ? ` ${tr ? 'Duyulan' : 'Heard'}: ${t.attempts.map((x) => `“${x}”`).join(', ')}` : '';
+    this.renderTeach(
+      (tr
+        ? `🎙 “${name}” adını ${3 - t.attempts.length} kez daha söyle (yalnız adı, normal sesle).`
+        : `🎙 Say “${name}” ${3 - t.attempts.length} more time(s): just the name, the way you normally say it.`) + heard
+    );
+  }
+
+  /** The teach box: a message, a Cancel/Close button and, after teaching, Forget for that player. */
+  private renderTeach(msg: string, done = false, forgetId: string | null = null): void {
+    const box = document.getElementById('tp-teach');
+    if (!box) return;
+    const tr = this.state.voiceSettings.language === 'tr';
+    box.classList.remove('hidden');
+    box.textContent = msg + ' ';
+    const btn = (label: string, onClick: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hud-pill-btn';
+      b.style.margin = '6px 6px 0 0';
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      box.appendChild(b);
+    };
+    if (forgetId && getAliases(forgetId).length) {
+      btn(tr ? '🗑 Öğretileni unut' : '🗑 Forget taught names', () => {
+        clearAliases(forgetId);
+        this.renderTrainingRoster();
+        this.renderTeach(tr ? 'Silindi.' : 'Forgotten.', true);
+      });
+    }
+    btn(done ? (tr ? 'Kapat' : 'Close') : tr ? 'Vazgeç' : 'Cancel', () => this.endTeach());
   }
 
   private syncModeButtons(): void {

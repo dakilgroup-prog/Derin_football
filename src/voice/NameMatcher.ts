@@ -10,6 +10,8 @@
  * tibo kurtwa, "Rodrygo" -> hodrigu), and the heard words the way an English (or Turkish) speaker reads them
  * ("Tebow core twa" -> tebo kortwa), so a name said properly is found even when the recogniser spells it oddly.
  * The recogniser's other guesses for the same words (alternatives) are tried too.
+ * Names the recogniser cannot write at all ("camel" for Yamal) are taught by the coach (nameAliases.ts) and come in
+ * as `aliases`: an alias heard exactly calls the player directly, a near one counts like his name.
  */
 import { englishKey, nativeKeys, pronunciationsFor, turkishKey } from './namePronunciation';
 
@@ -21,6 +23,8 @@ export interface NameCandidate {
   /** his nation ("France") and voice language ("fr-FR"): which way his names are said */
   nationality?: string;
   lang?: string;
+  /** how this computer's recogniser writes his name, taught by the coach (normalised words, e.g. "the mall") */
+  aliases?: string[];
 }
 
 export interface NameMatch {
@@ -194,6 +198,11 @@ function candidateKeys(c: NameCandidate): Map<string, number> {
       for (const pr of prons) add(parts.map((p) => nativeKeys(p, [pr])[0] ?? '').join('').replace(/(.)\1+/g, '$1'), bonus);
     }
   });
+  // taught aliases are recogniser output: key them exactly as heard words are keyed
+  for (const a of c.aliases ?? []) {
+    const raw = a.split(' ').filter(Boolean);
+    for (const k of [...heardKeys(raw, 'en'), ...heardKeys(raw, 'tr')]) add(k, 0);
+  }
   return keys;
 }
 
@@ -251,7 +260,7 @@ function similar(a: string, b: string): number {
 /** candidate keys per player, kept while his names stay the same */
 const keyCache = new Map<string, { sig: string; keys: Map<string, number> }>();
 function keysOf(c: NameCandidate): Map<string, number> {
-  const sig = `${c.names.join('|')}|${c.nationality ?? ''}|${c.lang ?? ''}`;
+  const sig = `${c.names.join('|')}|${c.nationality ?? ''}|${c.lang ?? ''}|${(c.aliases ?? []).join('|')}`;
   const hit = keyCache.get(c.id);
   if (hit && hit.sig === sig) return hit.keys;
   const keys = candidateKeys(c);
@@ -290,6 +299,19 @@ function matchOne(
       const at = ws.findIndex((w) => w === num[1]);
       return { direct: { id: c.id, score: 1, from: Math.max(0, at - 1), to: at + 1, words: ws }, ranked: [] };
     }
+  }
+  // a taught alias heard word for word (longest first: "the mall" before "mall")
+  const joined = ` ${ws.join(' ')} `;
+  let taught: { c: NameCandidate; a: string } | null = null;
+  for (const c of cands) {
+    for (const a of c.aliases ?? []) {
+      if (joined.includes(` ${a} `) && (!taught || a.length > taught.a.length)) taught = { c, a };
+    }
+  }
+  if (taught) {
+    const n = taught.a.split(' ').length;
+    const at = ws.findIndex((_, i) => ws.slice(i, i + n).join(' ') === taught!.a);
+    return { direct: { id: taught.c.id, score: 1 - penalty, from: at, to: at + n, words: ws }, ranked: [] };
   }
   const best = new Map<string, NameMatch>();
   for (let i = 0; i < ws.length; i++) {

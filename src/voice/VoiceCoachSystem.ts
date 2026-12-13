@@ -11,6 +11,7 @@ import { MatchPlayerEntity } from '../engine/MatchEngine';
 import { MatchSoundEngine } from '../audio/MatchSoundEngine';
 import { OpenDomainAiEngine, cleanAndCapWords } from './OpenDomainAiEngine';
 import { pickMaleVoice, voiceSeed } from './maleVoice';
+import { findAliasIn } from './nameAliases';
 import type { SpeechSync as LipSyncHandle } from '../rendering/FaceAnimator';
 
 interface SpeechRecognitionLike extends EventTarget {
@@ -815,6 +816,15 @@ export class VoiceCoachSystem {
           targetPlayerId = ent.profile.id;
           break;
         }
+      }
+    }
+
+    // A name the coach taught ("camel" = Yamal on this computer's recogniser)
+    if (!targetPlayerId) {
+      const taughtId = findAliasIn(rawText, homeEntities.map((e) => e.profile.id));
+      if (taughtId) {
+        targetScope = 'player';
+        targetPlayerId = taughtId;
       }
     }
 

@@ -3,6 +3,7 @@ import { GOAL_DEPTH, GOAL_HEIGHT, GOAL_WIDTH, PITCH_LENGTH, StadiumRenderer } fr
 import { AnimClipName, AthleteModelManager, SpawnedAthlete } from '../rendering/AthleteModelManager';
 import { OpenDomainAiEngine, cleanAndCapWords, withTimeout } from '../voice/OpenDomainAiEngine';
 import { matchName, withoutName, type NameCandidate } from '../voice/NameMatcher';
+import { getAliases } from '../voice/nameAliases';
 import type { VoiceCoachSystem } from '../voice/VoiceCoachSystem';
 import type { PlayerProfile, TeamConfig, VoiceLanguage, VoiceSettings } from '../types/game';
 
@@ -1480,7 +1481,7 @@ export class TrainingSession {
     return true;
   }
 
-  private nameCandidates(except: Trainee | null = null): NameCandidate[] {
+  nameCandidates(except: Trainee | null = null): NameCandidate[] {
     return this.trainees
       .filter((t) => t !== except)
       .map((t) => ({
@@ -1489,6 +1490,7 @@ export class TrainingSession {
         shirtNumber: t.profile.appearance.shirtNumber,
         nationality: t.profile.nationality,
         lang: t.profile.voice?.lang,
+        aliases: getAliases(t.profile.id),
       }));
   }
 
