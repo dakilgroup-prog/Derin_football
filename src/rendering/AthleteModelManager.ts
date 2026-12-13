@@ -3,6 +3,8 @@ import { IS_LOW_QUALITY } from './quality';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { FaceAnimator, type SpeechSync } from './FaceAnimator';
+import { TalkGestures } from './TalkGestures';
 import { KitPatternType, PlayerProfile, TeamConfig } from '../types/game';
 import { getUniformById, hexLuminance, paintTorsoPatternRect } from '../data/uniformCatalog';
 import { getLoadedHeadPhotoImage, loadHeadPhotoImage } from '../data/headPhotoService';
@@ -63,6 +65,18 @@ export interface SpawnedAthlete {
   setRefereeCard?: (card: 'none' | 'yellow' | 'red') => void;
   /** Face expression targets 0..1 (eased): smile and raised brows. Blinking runs on its own. */
   setFaceExpression?: (smile: number, brow: number) => void;
+  /**
+   * Lip sync for a spoken line (GLB viseme morphs). Hand the returned handle to the TTS so the mouth follows the
+   * audio; it starts by itself if the TTS never reports a start. rate = TTS speech rate.
+   */
+  speak?: (text: string, lang?: 'tr' | 'en', rate?: number) => SpeechSync | null;
+  /** Conversation body language (hand / arm gestures, head nods and tilts) on or off. */
+  setTalkGestures?: (on: boolean) => void;
+  /** Arms hold a ball at the chest (keeper carrying a ball back). */
+  setCarryPose?: (on: boolean) => void;
+  /** the gesture layer itself (tests force a gesture through it) */
+  readonly talkGestures?: TalkGestures;
+  readonly isSpeaking?: boolean;
   update: (dt: number, lookTargetWorld?: THREE.Vector3 | null) => void;
   showSpeechBubble: (text: string, durationSec?: number) => void;
   dispose: () => void;
@@ -74,120 +88,6 @@ export interface SpawnedAthlete {
  * bone texture every frame (about ten per player). Meshes driven by the same cloned
  * bones with the same inverse bind matrices are pointed at one Skeleton instead.
  */
-// ---- Face expression morphs (built at load time; the GLB only has Mouth_Open) ----------------------------
-// Measured on soccer_athlete.glb in its bind space (metres, Y up, face toward +Z): the eye meshes are ellipsoids
-// centred at x ±0.0302, y 1.6888, z 0.1357 with radii 0.0152 / 0.0144 / 0.0125; the teeth span x ±0.0315,
-// y 1.585-1.636; the eyebrow meshes lie at y 1.694-1.707.
-const EYE_C = { x: 0.0302, y: 1.6888, z: 0.1357 };
-const EYE_R = { x: 0.0152, y: 0.0144, z: 0.0125 };
-
-function smoothFall(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return c * c * (3 - 2 * c);
-}
-
-/** Upper lid slides down over the eyeball (staying on its surface), the lower lid comes up a little. */
-function blinkDelta(x: number, y: number, z: number, out: THREE.Vector3): void {
-  out.set(0, 0, 0);
-  const ex = Math.sign(x) * EYE_C.x;
-  if (x === 0) return;
-  const u = (x - ex) / (EYE_R.x * 1.35);
-  if (Math.abs(u) >= 1 || z < EYE_C.z - 0.004) return;
-  const wx = Math.pow(1 - u * u, 0.75);
-  const closeY = EYE_C.y - 0.25 * EYE_R.y;
-  // height of the lid margin above the closing line at this x (the eye opening is an ellipse)
-  const marginH = 0.25 * EYE_R.y + 0.72 * EYE_R.y * Math.sqrt(Math.max(0, 1 - u * u));
-  const lift = y - closeY;
-  let dy = 0;
-  if (lift >= 0) {
-    if (lift > marginH + 0.75 * EYE_R.y) return;
-    // margin and the lid just above it come all the way down; the fold toward the brow follows less
-    const follow = 1 - smoothFall((lift - marginH) / (0.75 * EYE_R.y));
-    dy = -marginH * wx * follow;
-    if (lift < marginH) dy = -lift * wx; // inner lid rim: onto the closing line
-  } else {
-    const below = -lift;
-    const lowH = 0.62 * EYE_R.y * Math.sqrt(Math.max(0, 1 - u * u));
-    if (below > lowH + 0.6 * EYE_R.y) return;
-    const follow = 1 - smoothFall((below - lowH) / (0.6 * EYE_R.y));
-    dy = Math.min(below, 0.35 * lowH) * wx * follow;
-  }
-  const ny = y + dy;
-  // keep the moved skin outside the eyeball (ellipsoid + 1.2 mm) so the eye does not poke through the lid
-  const rx = EYE_R.x + 0.0012, ry = EYE_R.y + 0.0012, rz = EYE_R.z + 0.0016;
-  const qx = (x - ex) / rx, qy = (ny - EYE_C.y) / ry;
-  const inside = 1 - qx * qx - qy * qy;
-  let nz = z;
-  if (inside > 0) {
-    const surfZ = EYE_C.z + rz * Math.sqrt(inside);
-    if (nz < surfZ) nz = surfZ;
-  }
-  out.set(0, dy, nz - z);
-}
-
-/** Mouth corners up and out, cheeks lifted a little. */
-function smileDelta(x: number, y: number, z: number, out: THREE.Vector3): void {
-  out.set(0, 0, 0);
-  if (z < 0.1 || y < 1.56 || y > 1.67) return;
-  const side = Math.sign(x) || 1;
-  const cx = side * 0.0235, cy = 1.607;
-  const g = Math.exp(-(((x - cx) ** 2) + ((y - cy) ** 2) * 1.6) / (2 * 0.0095 ** 2));
-  const cheek = Math.exp(-(((x - side * 0.036) ** 2) + ((y - 1.632) ** 2)) / (2 * 0.013 ** 2));
-  out.set(side * 0.0055 * g, 0.0075 * g + 0.003 * cheek, -0.0025 * g + 0.0015 * cheek);
-}
-
-/** Brows (skin and eyebrow mesh) raised. */
-function browDelta(x: number, y: number, z: number, out: THREE.Vector3): void {
-  out.set(0, 0, 0);
-  if (z < 0.11 || y < 1.69 || y > 1.75) return;
-  const cx = (Math.sign(x) || 1) * 0.034;
-  const g = Math.exp(-(((x - cx) ** 2) / (2 * 0.02 ** 2) + ((y - 1.703) ** 2) / (2 * 0.009 ** 2)));
-  out.set(0, 0.0045 * g, 0.0008 * g);
-}
-
-function addMorphTarget(
-  mesh: THREE.Mesh,
-  name: string,
-  delta: (x: number, y: number, z: number, out: THREE.Vector3) => void
-): void {
-  const geo = mesh.geometry;
-  const pos = geo.getAttribute('position');
-  const arr = new Float32Array(pos.count * 3);
-  const d = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    delta(pos.getX(i), pos.getY(i), pos.getZ(i), d);
-    arr[i * 3] = d.x;
-    arr[i * 3 + 1] = d.y;
-    arr[i * 3 + 2] = d.z;
-  }
-  geo.morphAttributes.position ??= [];
-  const index = geo.morphAttributes.position.length;
-  const attr = new THREE.BufferAttribute(arr, 3);
-  attr.name = name;
-  geo.morphAttributes.position.push(attr);
-  if (geo.morphAttributes.normal) geo.morphAttributes.normal.push(new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
-  geo.morphTargetsRelative = true;
-  mesh.morphTargetDictionary ??= {};
-  mesh.morphTargetDictionary[name] = index;
-  mesh.morphTargetInfluences ??= [];
-  while (mesh.morphTargetInfluences.length <= index) mesh.morphTargetInfluences.push(0);
-}
-
-/** Adds Blink, Smile and BrowUp to the body skin and BrowUp to the eyebrow mesh of the base scene (before cloning). */
-function addFaceExpressionMorphs(scene: THREE.Object3D): void {
-  scene.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    if (mesh.name.includes('BodySkin')) {
-      addMorphTarget(mesh, 'Blink', blinkDelta);
-      addMorphTarget(mesh, 'Smile', smileDelta);
-      addMorphTarget(mesh, 'BrowUp', browDelta);
-    } else if (mesh.name.includes('Eyebrows')) {
-      addMorphTarget(mesh, 'BrowUp', browDelta);
-    }
-  });
-}
-
 function shareClonedSkeletons(root: THREE.Object3D): void {
   const shared: THREE.Skeleton[] = [];
   root.traverse((obj) => {
@@ -300,7 +200,6 @@ export class AthleteModelManager {
       ]);
 
       this.baseScene = gltf.scene;
-      addFaceExpressionMorphs(gltf.scene);
       await this.loadExtraHair(gltf.scene);
       this.skinPoreNormal = poreNorm;
       this.fabricNormal = fabNorm;
@@ -934,12 +833,8 @@ export class AthleteModelManager {
     const actions: Partial<Record<AnimClipName, THREE.AnimationAction>> = {};
     let headBone: THREE.Bone | null = null;
     let neckBone: THREE.Bone | null = null;
-    let skinMeshWithMorphs: THREE.Mesh | null = null;
-    let mouthMorphIndex = -1;
-    let blinkIndex = -1;
-    let smileIndex = -1;
-    let browIndex = -1;
-    let browMesh: THREE.Mesh | null = null;
+    // body skin, teeth and eyebrows carry the same face morph targets (scripts/face/build_face_morphs.cjs)
+    const faceMeshes: THREE.Mesh[] = [];
 
     const uni = team.uniformId ? getUniformById(team.uniformId) : null;
     const kitPrimary = isGK ? (uni?.gkColor || team.gkColor) : (uni?.primaryColor || team.primaryColor);
@@ -1022,23 +917,14 @@ export class AthleteModelManager {
             if (!match) return;
           }
 
-          // Apply Craniofacial Morph Targets & cache Mouth_Open index for live TTS lip-sync!
-          if (mesh.name.includes('Eyebrows') && mesh.morphTargetDictionary?.BrowUp !== undefined) {
-            browMesh = mesh;
+          if (mesh.morphTargetDictionary && mesh.morphTargetInfluences && mesh.morphTargetDictionary.Blink_L !== undefined) {
+            faceMeshes.push(mesh);
           }
           if (mesh.name.includes('BodySkin') && mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
-            skinMeshWithMorphs = mesh;
-            const dict = mesh.morphTargetDictionary;
-            blinkIndex = dict.Blink ?? -1;
-            smileIndex = dict.Smile ?? -1;
-            browIndex = dict.BrowUp ?? -1;
             // Face_African / Face_Asian / Face_Mature are not used: measured on the GLB they do not reshape the face,
             // they shift the whole face region up or down (+5.6 / -10.4 / -2.5 cm at the eyes and mouth) while the
             // separate eye, eyebrow and teeth meshes stay put, so eyes showed on the cheeks and teeth under the chin.
             // Faces get their look from the photo projection and the skin texture instead.
-            if (dict.Mouth_Open !== undefined) {
-              mouthMorphIndex = dict.Mouth_Open;
-            }
           }
 
           const origName = Array.isArray(mesh.material)
@@ -1340,17 +1226,17 @@ export class AthleteModelManager {
     };
 
     let speechTimer = 0;
-    let lipSyncClock = 0;
-    // face: blinks every 2-6 s; smile / brow ease toward targets set by setFaceExpression
-    let blinkWait = 1 + Math.random() * 4;
-    let blinkT = -1;
-    let smileNow = 0;
-    let browNow = 0;
-    let smileTarget = 0;
-    let browTarget = 0;
-    const setFaceExpression = (smile: number, brow: number) => {
-      smileTarget = Math.max(0, Math.min(1, smile));
-      browTarget = Math.max(0, Math.min(1, brow));
+    // face: blinks, smile / brows, viseme lip sync; talk gestures on the arms and head
+    const face = faceMeshes.length ? new FaceAnimator(faceMeshes) : null;
+    const gestures = new TalkGestures(root, model);
+    const setFaceExpression = (smile: number, brow: number) => face?.setExpression(smile, brow);
+    const speak = (text: string, lang?: 'tr' | 'en', rate?: number): SpeechSync | null =>
+      face ? face.speak(text, lang, rate) : null;
+    const setTalkGestures = (on: boolean) => {
+      gestures.active = on;
+    };
+    const setCarryPose = (on: boolean) => {
+      gestures.carry = on;
     };
     let oneShotReturnTimer = 0;
 
@@ -1491,6 +1377,8 @@ export class AthleteModelManager {
       speechTex.needsUpdate = true;
       speechSprite.visible = true;
       speechTimer = durationSec;
+      // the mouth follows the bubble text; a TTS line replaces this with speak() and its audio timing
+      face?.speak(text, undefined, 1, 0);
     };
 
     const tempLocalTarget = new THREE.Vector3();
@@ -1595,46 +1483,13 @@ export class AthleteModelManager {
         }
       }
 
-      // Blink + expression morphs (only on the body skin / eyebrows of this player)
-      const infl = skinMeshWithMorphs?.morphTargetInfluences;
-      if (infl && blinkIndex >= 0) {
-        if (blinkT < 0) {
-          blinkWait -= dt;
-          if (blinkWait <= 0) blinkT = 0;
-        } else {
-          blinkT += dt;
-          const BLINK = 0.17;
-          infl[blinkIndex] = blinkT < BLINK ? Math.sin((blinkT / BLINK) * Math.PI) : 0;
-          if (blinkT >= BLINK) {
-            blinkT = -1;
-            blinkWait = Math.random() < 0.15 ? 0.25 : 2 + Math.random() * 4; // now and then a double blink
-          }
-        }
-        const ek = Math.min(1, dt * 5);
-        smileNow += (smileTarget - smileNow) * ek;
-        browNow += (browTarget - browNow) * ek;
-        if (smileIndex >= 0) infl[smileIndex] = smileNow < 0.005 ? 0 : smileNow;
-        if (browIndex >= 0) infl[browIndex] = browNow < 0.005 ? 0 : browNow;
-        const bm = browMesh as THREE.Mesh | null;
-        if (bm?.morphTargetInfluences) bm.morphTargetInfluences[0] = infl[browIndex] ?? 0;
-      }
+      // Face (blinks, expressions, lip sync) and conversation gestures over the animated pose
+      face?.update(dt);
+      gestures.update(dt, face);
 
-      // Live TTS Voice Lip-Sync on Mouth_Open morph target!
       if (speechTimer > 0) {
         speechTimer -= dt;
-        lipSyncClock += dt;
-        if (skinMeshWithMorphs && skinMeshWithMorphs.morphTargetInfluences && mouthMorphIndex >= 0) {
-          const syllable =
-            Math.max(0, Math.sin(lipSyncClock * 17)) * 0.65 +
-            Math.max(0, Math.sin(lipSyncClock * 29 + 1.1)) * 0.35;
-          skinMeshWithMorphs.morphTargetInfluences[mouthMorphIndex] = syllable * 0.85;
-        }
-        if (speechTimer <= 0) {
-          speechSprite.visible = false;
-          if (skinMeshWithMorphs && skinMeshWithMorphs.morphTargetInfluences && mouthMorphIndex >= 0) {
-            skinMeshWithMorphs.morphTargetInfluences[mouthMorphIndex] = 0;
-          }
-        }
+        if (speechTimer <= 0) speechSprite.visible = false;
       }
     };
 
@@ -1669,6 +1524,13 @@ export class AthleteModelManager {
       update,
       showSpeechBubble,
       setFaceExpression,
+      speak,
+      setTalkGestures,
+      setCarryPose,
+      talkGestures: gestures,
+      get isSpeaking() {
+        return !!face?.speaking;
+      },
       dispose,
     };
   }

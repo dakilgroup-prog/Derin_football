@@ -50,13 +50,30 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Gol: top çizgide donmuyor, fileye girip yavaşlıyor (`BallPhysics.netGoalSign`), file çarpma yönünde ve hızla orantılı esniyor. Santrayı golü yiyen takım kullanıyor (eskiden topa son dokunanın rakibiydi).
   - Kart: cezalı oyuncu ve 1–2 takım arkadaşı hakeme 3 s itiraz ediyor. Kaleci: kale vuruşunda topu koyup geri geri yürüyor, sonra koşup vuruyor (bazen boştaki stopere kısa pas); tuttuğu topu yakındaki boş arkadaşına elle atıyor ya da degaj yapıyor.
   - Antrenman modu (`TrainingSession.ts`): şut, pas ikilileri, koşu turu; oyuncu adıyla çağrılınca kameraya gelir, yakın planda AI ile sesli sohbet, "dön" ile antrenmana döner. Yüz: yüklemede üretilen `Blink`/`Smile`/`BrowUp` morph'ları (göz kırpma her oyuncuda).
+- **Yüz morph'ları, lip-sync, jestler, antrenman (2026-12-13, commit'lendi ve yayında):**
+  - `soccer_athlete.glb` içinde gerçek yüz morph'ları: MakeHuman yüz iskeleti + poz birimlerinden (CC0) bake (`scripts/face/build_face_morphs.cjs`, Blender'sız, GLB yerinde). Gövde, dişler (alt dişler çeneyle) ve kaşlarda aynı adlar: 9 vizem + `Jaw_Open`, `Blink_L/R`, `Smile`, `Brow_Up/Down/Inner_Up`, `Mouth_Frown`, `Squint`. GLB 15,3 → 16,8 MB. Yükleme anında üretilen eski morph'lar silindi.
+  - `FaceAnimator.ts`: metinden vizem zaman çizelgesi (TR fonetik, EN digraf kuralları), TTS ses başlangıcı/süresi ve kelime sınırlarıyla hizalanır (`speakPlayerVoice` son parametresi); TTS yoksa balonla oynar. `TalkGestures.ts`: konuşurken el/kol jestleri, kelime vuruşları, baş sallama/eğme; kalecinin top taşıma pozu.
+  - Antrenman: herkes sürekli çalışıyor (şut devresi, kaleci yakalar ya da topu ağdan/kenardan alıp taşıyıp degajla geri yollar, pas-ve-takip, slalom). Kalabalık sesi kapalı, ses tanıma + TTS açık; çıkışta eski ayarlar geri gelir. Kamera sırayla istasyonları gösteriyor.
+  - Denendi: `tsc`, `npm run build`, maç 60 s takılma testi (0), antrenman 54 s probu (kaleci 7 tam döngü), yakın plan konuşma kareleri, jest pozları. Gerçek tarayıcıda TTS sesiyle zamanlama denenmedi.
+- **Ses, isim, komut, jest düzeltmeleri (2026-12-13, 2. tur, commit'lendi ve yayında; kullanıcı denedi: çalışıyor):**
+  - Oyuncu konuşurken mikrofon kapalı (`holdMicForTts` / `releaseMicAfterTts`), kendi sesini duyup döngüye girmiyor. Ses tanıma donması: `hardRecycle` sonrası `startHung` hiç tetiklenmiyordu (`sessionAlive` ile düzeltildi); bayat ara metin bekçiyi kilitlemiyor.
+  - Antrenman İngilizce başlar (tanıma + TTS); dil düğmesi ya da ses ayarı değişirse ikisi de seçilen dile geçer ve antrenmandan sonra da kalır, değişmezse çıkışta eski dil geri gelir.
+  - `NameMatcher.ts`: isimler sese göre eşleşir (çok dilli yazım katlama + ağırlıklı edit mesafesi; "Holland" → Haaland, "yokeres" → Gyökeres, "jeko" → Džeko); bulunamazsa çağrı cümlesinde AI kadrodan seçer.
+  - Konuşulan oyuncuya söylenen her şey AI'dan JSON ile döner (`askRaw`): `go_back` / `drill` (finishing, passing, dribbling) / `none` + yanıt; oyuncu yanıtı söyleyip yeni istasyonuna gider. AI yoksa yerel anahtar kelime yedeği.
+  - Jestler iki kemikli IK ile yeniden yazıldı (bilek düz, avuç yönü ön kol dönüşüyle; kıvrılma yok). Lip-sync: nöral seste ses saati + ses seviyesi + başlama anı, tarayıcı sesinde kelime sınırlarına göre hız uyarlaması, İngilizce yazım kuralları genişletildi.
+  - Kaleci, meşgulken ağa giren ikinci topu artık alıyor (önceden ağda kalıyordu).
+  - Denendi: `tsc`, `npm run build`, maç 60 s (0 takılma), antrenman 90 s top takibi, isim testi 47/49, komut probu (isim → çağır → "work with the goalkeeper" → şut istasyonuna geçti), dil geri yükleme, kare süresi aynı (14,4 ms).
+  - Kullanıcı: "ilk diyalogdan sonra konuşma kilitleniyor". Olası neden: ücretsiz katman 402 verince zincir Chrome yerleşik AI'ye düşüyor, `LanguageModel.create()` model indirilebilir durumdaysa hiç bitmiyor, `aiBusy` sonsuza kadar açık kalıyordu. Düzeltme: yerleşik AI yalnızca `availability() === 'available'` ise ve süre sınırıyla; her AI isteğine 25 sn üst sınır (`withTimeout`), geç gelen eski yanıt atılır, düşünürken söylenen cümle kuyruğa girer; tarayıcı TTS satırı 3 sn'de başlamazsa kuyruk sıfırlanır ve mikrofon geri gelir. Gerçek mikrofonlu Chrome'da 3 diyalog kilitlenmeden geçti.
+  - Bulgu: Pollinations ücretsiz katmanı artık IP başına ~45 sn'de bir yanıt veriyor (402 FREE_LIMIT). Tüm AI yanıtlarını etkiler; ses ayarlarındaki API anahtarı (Gemini `AIza…` / Groq `gsk_…`) sınırı kaldırır.
 - **Commit edilmemiş:** —
 - **Kararlar:**
+  - 2026-12-13: Kullanıcı bundan sonra İngilizce iletişim istedi (oyun arayüzü TR/EN kalır).
+  - Antrenmanda dil: İngilizce başlar; kullanıcı antrenmanda dili değiştirirse o dil kalır.
+  - Yüz morph'ları GLB'ye Node scriptiyle eklenir (Blender ve yüz projeksiyonu bake'i gerekmez; köşe/UV/iskelet değişmez).
   - Yüz morph'ları (`Face_African/Asian/Mature`) kullanılmıyor; düzeltmek için gözler/dişler de morph'lanmalı (Blender).
   - Reklam panolarında gerçek marka yok; sponsorlar kurgusal, DERIN FIELD logosu projeye ait.
   - Oyuncu boyları zaten gerçek veriden (`heightCm`, model ölçeği boy/180); değişiklik gerekmedi.
   - Kale vuruşu kuralla ayaktır; elle atış yalnızca kalecinin tuttuğu topta yapılır.
-  - Yüz ifadeleri GLB'ye değil koda eklendi (Blender ve yüz projeksiyonu bake'i gerekmez). Gerçek morph'lar için GLB'ye Blender'da shape key eklemek daha iyi sonuç verir.
   - Antrenmanda maç motoru boşaltılır; çıkışta maç yeniden başlar ve menü açılır (açılıştaki gibi).
   - Android uygulaması TWA'dır, yani siteyi Chrome ile tam ekran açar. Oyun güncellemesi için yeni APK gerekmez, `deploy_fpo.sh` yeterlidir.
   - İmza anahtarı (`fpo-release.jks`) kaybolursa uygulama güncellenemez; yedeklenmeli.
@@ -71,7 +88,7 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Yayın: oyun AMENIUM ile aynı Lightsail sunucusunda (18.158.68.178), **https://ameborsa.com/fpo/** (çalışıyor; Caddy'de ameborsa.com bloğunun içinde `handle_path /fpo/*`) ve `fpo.ameborsa.com` (Caddy bloğu hazır, DNS A kaydı yetkili bölgede henüz yok). Dosyalar `/srv/fpo`; derleme göreli taban (`base: './'`, kodda `assetUrl()`), tek kopya iki adreste de çalışır. ameborsa.com Cloudflare'de değil, DNS AWS'de. SSH anahtarı `c:\projects\test project\LightsailDefaultKey-eu-central-1.pem` (git'e girmez).
   - Oyuncu görünümü kayıtlı oyundan değil koddaki veriden gelir (`storage.ts` yüklemede yeniler).
   - `launch_fpo.cmd` hâlâ 127.0.0.1'e bağlı: telefona açmak (LAN, HTTPS tünel ya da yayın) kullanıcının kararını bekliyor.
-- **Sıradaki adım:** Kullanıcının denemesini bekle (antrenman modu sesli sohbet, gol/file, kaleci). İsteğe bağlı: Blender'da gerçek yüz shape key'leri (göz kırpmada kapak lekesi), Haaland varsayılan kadroda değil, rasta saç (CC BY, ~30k üçgen, ağır), De Bruyne saç rengi fazla turuncu, portre üreticisinde topuz çizimi.
+- **Sıradaki adım:** Ücretsiz AI sınırı (~45 sn'de bir yanıt) için kalıcı çözüm düşünülebilir (ör. sunucu tarafı anahtarlı proxy). Nöral TTS için `pip install edge-tts` (yoksa tarayıcı sesi kullanılır). İsteğe bağlı: göz kırpınca fotoğraf dokusu kapakta leke bırakıyor, Blender'da gerçek yüz shape key'leri (göz kırpmada kapak lekesi), Haaland varsayılan kadroda değil, rasta saç (CC BY, ~30k üçgen, ağır), De Bruyne saç rengi fazla turuncu, portre üreticisinde topuz çizimi.
 
 ### Gemini
 - **Son oturum:** 2026-12-12 (Antigravity kaydına göre son komut `/compact`, 10:22)
@@ -109,6 +126,7 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-13 · Claude: GLB'de gerçek yüz morph'ları (`scripts/face/build_face_morphs.cjs`), metin/ses tabanlı lip-sync, IK ile konuşma jestleri, antrenmanda herkes çalışıyor (şut, kaleci, pas, slalom), oyuncu konuşurken mikrofon kapalı, antrenman İngilizce, sese göre isim eşleştirme (`NameMatcher`), AI komutları (geri dön / istasyon değiştir), AI isteklerinde süre sınırı (kilitlenme düzeltmesi).
 - 2026-12-13 · Claude: Gol fileye giriyor ve file esniyor, santra golü yiyen takımda, kart itirazı, kaleci geri adımlı kale vuruşu ve elle atış, antrenman modu (`TrainingSession`: çağrılan oyuncuyla yakın planda AI sohbet), yüz morph'ları (göz kırpma/gülümseme/kaş); kafa takibi, topuz/at kuyruğu saçları, Haaland fotoğrafı, reklam panoları, korner bayrakları, yan hakem bayrakları, DERIN FIELD logosu, gerçekçi duran toplar, top sürenin otomatik pası/çalımı, kamera düzeltmesi.
 - 2026-12-12 · Claude: Yüz fotoğraflarının kaynakları çıkarıldı (CREDITS.md 195 satır); kaynağı bilinmeyen 6 fotoğraf serbest lisanslıyla değişti, 5 tanesi silindi (`NO_FREE_HEAD_PHOTO`).
 - 2026-12-12 · Claude: Telefon modu (Galaxy A14/P30: kare başına ~19 M → ~1 M üçgen, basit seyirci ve koltuk, FPS göstergesi, güvenli alan), daha koyu saha yeşili, Android uygulaması (TWA, `android/`, `scripts/build_android.sh`, https://ameborsa.com/fpo/fpo.apk).

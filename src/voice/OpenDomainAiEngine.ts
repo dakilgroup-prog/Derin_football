@@ -27,8 +27,21 @@ export function cleanAndCapWords(raw: string, maxWords = 20): string {
   return slice.join(' ').replace(/[,:;—-]+$/, '') + '.';
 }
 
+/** The promise's value, or null when it takes longer than ms (the promise is left to settle on its own). */
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms);
+    p.then(
+      (v) => { window.clearTimeout(timer); resolve(v); },
+      () => { window.clearTimeout(timer); resolve(null); }
+    );
+  });
+}
+
 export class OpenDomainAiEngine {
   private history: ChatTurn[] = [];
+  /** the free cloud tier asked to wait this long before the next reply (seconds; 0 = no hint) */
+  private retryAfterSec = 0;
 
   private pushHistory(userText: string, assistantReply: string): void {
     this.history.push({ role: 'user', content: userText });
@@ -117,6 +130,47 @@ export class OpenDomainAiEngine {
   }
 
   /**
+   * One prompt through the same provider chain (API key -> Ollama -> proxy -> direct -> Chrome built-in); the raw
+   * text comes back (no word cap, no [SKIP] handling) for structured answers such as JSON.
+   * useHistory: send the conversation so far (record the exchange with remember()); false asks without it.
+   */
+  public async askRaw(systemPrompt: string, userText: string, settings: VoiceSettings, useHistory = true): Promise<string | null> {
+    const saved = this.history;
+    if (!useHistory) this.history = [];
+    try {
+      const apiKey = settings.aiApiKey?.trim();
+      if (apiKey) {
+        const a = await this.tryCloudApiWithKey(apiKey, systemPrompt, userText, 160);
+        if (a?.trim()) return a.trim();
+      }
+      if (settings.useOllamaBrain) {
+        const a = await this.tryLocalOllama(settings, systemPrompt, userText);
+        if (a?.trim()) return a.trim();
+      }
+      const p = await this.tryViteProxyCloudLlm(systemPrompt, userText);
+      if (p) return p;
+      this.retryAfterSec = 0;
+      const d = await this.tryDirectPollinationsCloudLlm(systemPrompt, userText);
+      if (d) return d;
+      const nano = (await this.tryChromeBuiltInAi(systemPrompt, userText))?.trim();
+      if (nano) return nano;
+      // the free tier allows one reply every ~45 s per IP: when the wait is short, wait once and retry
+      if (this.retryAfterSec > 0 && this.retryAfterSec <= 12) {
+        await new Promise((r) => window.setTimeout(r, (this.retryAfterSec + 0.5) * 1000));
+        return await this.tryDirectPollinationsCloudLlm(systemPrompt, userText);
+      }
+      return null;
+    } finally {
+      if (!useHistory) this.history = saved;
+    }
+  }
+
+  /** Records an exchange in the conversation memory (after askRaw). */
+  public remember(userText: string, reply: string): void {
+    this.pushHistory(userText, reply);
+  }
+
+  /**
    * Returns:
    * - `string` when a valid reply was produced,
    * - `null` when the model explicitly flagged `[SKIP]` (unintelligible noise),
@@ -184,7 +238,13 @@ export class OpenDomainAiEngine {
         }),
         signal: controller.signal,
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        // rate limit / busy: "Retry after 11s"
+        const body = await res.text().catch(() => '');
+        const m = body.match(/retry after (\d+)\s*s/i);
+        this.retryAfterSec = m ? Number(m[1]) : 0;
+        return null;
+      }
       const data = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
@@ -199,7 +259,8 @@ export class OpenDomainAiEngine {
   private async tryCloudApiWithKey(
     apiKey: string,
     systemPrompt: string,
-    userText: string
+    userText: string,
+    maxTokens = 75
   ): Promise<string | null> {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 6500);
@@ -221,7 +282,7 @@ export class OpenDomainAiEngine {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents,
-            generationConfig: { maxOutputTokens: 75, temperature: 0.35 },
+            generationConfig: { maxOutputTokens: maxTokens, temperature: 0.35 },
           }),
           signal: controller.signal,
         });
@@ -258,7 +319,7 @@ export class OpenDomainAiEngine {
             ...this.history,
             { role: 'user', content: userText },
           ],
-          max_tokens: 75,
+          max_tokens: maxTokens,
           temperature: 0.35,
         }),
         signal: controller.signal,
@@ -309,26 +370,27 @@ export class OpenDomainAiEngine {
 
   private async tryChromeBuiltInAi(systemPrompt: string, userText: string): Promise<string | null> {
     try {
-      const Win = window as unknown as {
-        LanguageModel?: {
-          create: (opts?: { systemPrompt?: string }) => Promise<{
-            prompt: (input: string) => Promise<string>;
-            destroy?: () => void;
-          }>;
-        };
-        ai?: {
-          languageModel?: {
-            create: (opts?: { systemPrompt?: string }) => Promise<{
-              prompt: (input: string) => Promise<string>;
-              destroy?: () => void;
-            }>;
-          };
-        };
+      type Session = { prompt: (input: string) => Promise<string>; destroy?: () => void };
+      type Factory = {
+        availability?: () => Promise<string>;
+        capabilities?: () => Promise<{ available?: string }>;
+        create: (opts?: { systemPrompt?: string }) => Promise<Session>;
       };
+      const Win = window as unknown as { LanguageModel?: Factory; ai?: { languageModel?: Factory } };
       const factory = Win.LanguageModel || Win.ai?.languageModel;
       if (!factory) return null;
-      const session = await factory.create({ systemPrompt });
-      const out = await session.prompt(userText);
+      // only a model that is already on the device: create() on a "downloadable" one waits for a download
+      // (minutes, or for ever without a click), which used to hang the whole conversation
+      if (factory.availability) {
+        if ((await withTimeout(factory.availability(), 1500)) !== 'available') return null;
+      } else if (factory.capabilities) {
+        if ((await withTimeout(factory.capabilities(), 1500))?.available !== 'readily') return null;
+      } else {
+        return null;
+      }
+      const session = await withTimeout(factory.create({ systemPrompt }), 4000);
+      if (!session) return null;
+      const out = await withTimeout(session.prompt(userText), 9000);
       session.destroy?.();
       return out || null;
     } catch {

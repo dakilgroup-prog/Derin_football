@@ -62,3 +62,13 @@ globs: "scripts/**, public/assets/**"
 
 - Büyük ikili dosyalar (`.glb`, `.hdr`, dokular) her değişiklikte depoyu büyütür. Yeniden üretilen asset'ler kullanıcı onayı olmadan commit edilmez. Commit mesajında hangi scriptle üretildikleri yazılır.
 - Asset'leri iki ajan aynı anda yeniden üretmez. Üretimden önce ilgili `.glb` dosyası `STATUS.md`'de üstlenilir.
+
+## Yüz morph'ları (`soccer_athlete.glb`) — `scripts/face/`
+
+- Üretim: `node scripts/face/build_face_morphs.cjs` (`--dry`: yalnızca rapor, `--units`: her MakeHuman poz birimi ayrı morph olarak, ayar için). Blender gerekmez; GLB yerinde düzenlenir.
+- Girdiler `assets_staging/` altındadır: `makehuman/{base.obj,targets/,rigs/rig.default.json,rigs/weights.default.json,makehuman_system_assets.zip}` ve `face_dl/face-poseunits.{bvh,json}` (MakeHuman `makehuman/data/poseunits/`, CC0).
+- Yöntem: MakeHuman yüz iskeleti (çene, dudak, göz kapağı, kaş kemikleri) poz birimleriyle bükülür, gövde doğrusal karışımlı deri (LBS) ile deforme edilir, fark morph olur. Dişler ve kaşlar `.mhclo` ile bükülmüş gövdeye yeniden oturtulur; alt dişler çeneyle iner. Morph listesi ve birim karışımları scriptteki `MORPHS` tablosundadır.
+- GLB'deki gövde ile yeniden kurulan gövdenin köşe eşleşmesi 0 mm olmalıdır (script raporlar, 0,2 mm'yi aşarsa durur). Gövde karışımı `build_photoreal_athlete.py` ile aynıdır; orada değişirse burada da değişir.
+- Yeniden çalıştırma önceki çalıştırmanın eklediklerini siler (`asset.extras.fpoFaceMorphs`). `build_photoreal_athlete.py` GLB'yi yeniden üretirse bu script de tekrar çalıştırılır.
+- İskelet, UV ve köşe konumları değişmez; `bake_face_projection.py` yeniden çalıştırılmaz.
+- Oyunda: `src/rendering/FaceAnimator.ts` (vizemler, göz kırpma, ifadeler) ve `src/rendering/TalkGestures.ts` (konuşma jestleri).

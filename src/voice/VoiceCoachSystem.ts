@@ -10,6 +10,7 @@ import {
 import { MatchPlayerEntity } from '../engine/MatchEngine';
 import { MatchSoundEngine } from '../audio/MatchSoundEngine';
 import { OpenDomainAiEngine, cleanAndCapWords } from './OpenDomainAiEngine';
+import type { SpeechSync as LipSyncHandle } from '../rendering/FaceAnimator';
 
 interface SpeechRecognitionLike extends EventTarget {
   continuous: boolean;
@@ -186,6 +187,13 @@ export class VoiceCoachSystem {
   private lastRecEventAt = 0;
   private sessionStartedAt = 0;
   private sessionResultCount = 0;
+  /** the current recognizer session has delivered at least one event (a start that never does is hung) */
+  private sessionAlive = false;
+  /** mic is off while a player / the assistant speaks, so the recognizer never hears the TTS voice */
+  private micHeldForTts = false;
+  private micHoldTimer: number | null = null;
+  private ttsSpeakId = 0;
+  private ttsCtx: AudioContext | null = null;
   private lastDispatchedNorm = '';
   private lastDispatchedAt = 0;
   private lastTtsNormalized = '';
@@ -209,7 +217,7 @@ export class VoiceCoachSystem {
   private installGestureAndFocusAutoWake(): void {
     if (typeof window === 'undefined') return;
     const tryWake = () => {
-      if (this.wantListening && this.settings.enabled && !this.micPermissionBlocked) {
+      if (this.wantListening && this.settings.enabled && !this.micPermissionBlocked && !this.micHeldForTts) {
         if (!this.isListening || Date.now() - this.lastRecEventAt > 20000) {
           this.hardRecycleRecognition();
         }
@@ -232,15 +240,17 @@ export class VoiceCoachSystem {
     }
     // Every 3.5s, check for Chromium silent zombie streams (>18s idle or >10 accumulated results) and rotate cleanly when not mid-word!
     this.watchdogIntervalId = window.setInterval(() => {
-      if (!this.wantListening || !this.settings.enabled || this.micPermissionBlocked || !this.recognitionCtor) {
-        return;
-      }
-      if (this.interimBuffer) {
+      if (!this.wantListening || !this.settings.enabled || this.micPermissionBlocked || !this.recognitionCtor || this.micHeldForTts) {
         return;
       }
       const now = Date.now();
-      const idleTooLong = now - this.lastRecEventAt > 18000;
-      const startHung = this.isListening && this.sessionStartedAt > 0 && this.lastRecEventAt < this.sessionStartedAt && now - this.sessionStartedAt > 3500;
+      // an interim result that never got a final or a timer flush must not block recovery for ever
+      if (this.interimBuffer && now - this.lastRecEventAt < 6000) {
+        return;
+      }
+      const idleTooLong = now - this.lastRecEventAt > 15000;
+      // started but no event at all (not even audiostart) for 4 s: Chromium sometimes never begins a session
+      const startHung = this.isListening && !this.sessionAlive && now - this.sessionStartedAt > 4000;
       const resultListBloated = this.sessionResultCount >= 10;
 
       if (!this.isListening || idleTooLong || startHung || resultListBloated) {
@@ -380,6 +390,7 @@ export class VoiceCoachSystem {
 
     const markAlive = () => {
       this.lastRecEventAt = Date.now();
+      if (rec === this.recognition) this.sessionAlive = true;
     };
     rec.onstart = () => {
       this.isListening = true;
@@ -477,13 +488,14 @@ export class VoiceCoachSystem {
     }
     this.restartTimerId = window.setTimeout(() => {
       this.restartTimerId = null;
-      if (!this.wantListening || !this.settings.enabled || this.micPermissionBlocked) return;
+      if (!this.wantListening || !this.settings.enabled || this.micPermissionBlocked || this.micHeldForTts) return;
       if (freshInstance || !this.recognition) {
         this.hardRecycleRecognition();
       } else if (!this.isListening) {
         try {
           this.recognition.lang = this.settings.language === 'tr' ? 'tr-TR' : 'en-US';
           this.sessionStartedAt = Date.now();
+          this.sessionAlive = false;
           this.recognition.start();
           this.isListening = true;
         } catch {
@@ -522,7 +534,7 @@ export class VoiceCoachSystem {
       }, 0);
     }
 
-    if (!this.wantListening || !this.settings.enabled || this.micPermissionBlocked) {
+    if (!this.wantListening || !this.settings.enabled || this.micPermissionBlocked || this.micHeldForTts) {
       return;
     }
 
@@ -531,7 +543,10 @@ export class VoiceCoachSystem {
     this.recognition = fresh;
     this.sessionStartedAt = Date.now();
     this.lastRecEventAt = Date.now();
+    this.sessionAlive = false;
     this.sessionResultCount = 0;
+    this.interimBuffer = '';
+    this.clearInterimCommitTimer();
 
     try {
       fresh.start();
@@ -567,6 +582,7 @@ export class VoiceCoachSystem {
     if (!this.settings.enabled || !this.recognitionCtor) return;
     this.wantListening = true;
     this.micPermissionBlocked = false;
+    if (this.micHeldForTts) return; // starts when the current TTS line ends
     if (!this.isListening) {
       this.interimBuffer = '';
       this.clearInterimCommitTimer();
@@ -579,6 +595,7 @@ export class VoiceCoachSystem {
         this.recognition.lang = this.settings.language === 'tr' ? 'tr-TR' : 'en-US';
         this.sessionStartedAt = Date.now();
         this.lastRecEventAt = Date.now();
+        this.sessionAlive = false;
         this.recognition.start();
         this.isListening = true;
         this.hudCallbacks.onMicStateChange(true, '');
@@ -1188,11 +1205,91 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
     await this.speakPlayerVoice(aiVoiceProfile, capped, useLang, 'AI');
   }
 
+  /** true while a TTS line is playing (the microphone is off meanwhile) */
+  public get speakingTts(): boolean {
+    return this.micHeldForTts;
+  }
+
+  /** Turns the recognizer off for a TTS line (it would hear the voice and answer itself). Returns the line's id. */
+  private holdMicForTts(maxSec: number): number {
+    const id = ++this.ttsSpeakId;
+    this.micHeldForTts = true;
+    if (this.micHoldTimer !== null) window.clearTimeout(this.micHoldTimer);
+    // safety net: speech engines do not always report the end
+    this.micHoldTimer = window.setTimeout(() => this.releaseMicAfterTts(id, 0), maxSec * 1000);
+    this.clearInterimCommitTimer();
+    this.interimBuffer = '';
+    if (this.restartTimerId !== null) {
+      window.clearTimeout(this.restartTimerId);
+      this.restartTimerId = null;
+    }
+    const old = this.recognition;
+    this.recognition = null;
+    this.isListening = false;
+    if (old) {
+      old.onstart = null;
+      old.onaudiostart = null;
+      old.onsoundstart = null;
+      old.onspeechstart = null;
+      old.onresult = null;
+      old.onerror = null;
+      old.onend = null;
+      try {
+        old.abort();
+      } catch {
+        // ignore
+      }
+    }
+    this.hudCallbacks.onMicStateChange(
+      false,
+      this.settings.language === 'tr' ? '🔇 Oyuncu konuşuyor, mikrofon bekliyor…' : '🔇 Player speaking, mic paused…'
+    );
+    return id;
+  }
+
+  /** Mic back on shortly after the TTS line `id` ended (a newer line keeps it off). */
+  private releaseMicAfterTts(id: number, delayMs = 350): void {
+    if (id !== this.ttsSpeakId) return;
+    if (this.micHoldTimer !== null) window.clearTimeout(this.micHoldTimer);
+    this.micHoldTimer = window.setTimeout(() => {
+      this.micHoldTimer = null;
+      if (id !== this.ttsSpeakId) return;
+      this.micHeldForTts = false;
+      if (this.wantListening && this.settings.enabled && !this.micPermissionBlocked) this.hardRecycleRecognition();
+    }, delayMs);
+  }
+
+  /** Loudness of a playing TTS audio element (for lip sync), through a WebAudio analyser. */
+  private audioLevel(audio: HTMLAudioElement): (() => number) | undefined {
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return undefined;
+      this.ttsCtx ??= new Ctx();
+      if (this.ttsCtx.state === 'suspended') void this.ttsCtx.resume();
+      const src = this.ttsCtx.createMediaElementSource(audio);
+      const an = this.ttsCtx.createAnalyser();
+      an.fftSize = 512;
+      src.connect(an);
+      an.connect(this.ttsCtx.destination);
+      const buf = new Float32Array(an.fftSize);
+      return () => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        return Math.sqrt(sum / buf.length);
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
   public async speakPlayerVoice(
     player: PlayerProfile,
     text: string,
     langOverride?: VoiceLanguage,
-    speakerLabel?: string
+    speakerLabel?: string,
+    /** Lip sync for the line actually spoken (it may be shortened); gets the text and the speech rate. */
+    lipSync?: (spokenText: string, rate: number) => LipSyncHandle | null
   ): Promise<void> {
     if (!this.settings.enabled) return;
     const capped = enforceMaxWords(text, 20);
@@ -1206,6 +1303,7 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
     if (this.settings.ttsVolume <= 0.01) return;
 
     const isTr = (langOverride || this.settings.language) === 'tr';
+    const holdId = this.holdMicForTts(4 + capped.split(/\s+/).length * 0.6);
     const targetNeuralVoice = isTr ? 'tr-TR-AhmetNeural' : player.voice.neuralVoice;
 
     // 1. Try Free Local Neural TTS sidecar (/api/tts) if enabled
@@ -1231,7 +1329,20 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
           const audio = new Audio(url);
           audio.volume = this.settings.ttsVolume;
           this.currentAudio = audio;
-          audio.onended = () => URL.revokeObjectURL(url);
+          const sync = lipSync?.(capped, 1) ?? null;
+          const level = sync ? this.audioLevel(audio) : undefined;
+          audio.onplaying = () =>
+            sync?.start(Number.isFinite(audio.duration) ? audio.duration : undefined, () => audio.currentTime, level);
+          audio.onpause = () => {
+            sync?.end();
+            this.releaseMicAfterTts(holdId);
+          };
+          audio.onended = () => {
+            sync?.end();
+            this.releaseMicAfterTts(holdId);
+            URL.revokeObjectURL(url);
+          };
+          audio.onerror = () => this.releaseMicAfterTts(holdId);
           await audio.play();
           return;
         } else {
@@ -1248,7 +1359,8 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
         window.clearTimeout(this.speakTimerId);
         this.speakTimerId = null;
       }
-      if (window.speechSynthesis.speaking) {
+      // a line still speaking or queued (Chrome can leave one queued for ever) is dropped first
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
         try {
           window.speechSynthesis.cancel();
         } catch {
@@ -1281,20 +1393,53 @@ If meaningless noise, return {"addressable": false}. Otherwise respond ONLY in J
           }
 
           const checkMicAfterTts = () => {
-            if (this.wantListening && this.settings.enabled && !this.micPermissionBlocked) {
+            if (this.wantListening && this.settings.enabled && !this.micPermissionBlocked && !this.micHeldForTts) {
               if (!this.isListening || Date.now() - this.lastRecEventAt > 8000) {
                 this.scheduleRestart(180, true);
               }
             }
           };
-          utter.onend = checkMicAfterTts;
-          utter.onerror = checkMicAfterTts;
+          const sync = lipSync?.(capped, utter.rate) ?? null;
+          let started = false;
+          utter.onstart = () => {
+            started = true;
+            sync?.start();
+          };
+          if (sync) {
+            utter.onboundary = (e) => {
+              if (e.name === 'word') sync.boundary(e.charIndex);
+            };
+          }
+          utter.onend = () => {
+            sync?.end();
+            this.releaseMicAfterTts(holdId);
+            checkMicAfterTts();
+          };
+          utter.onerror = () => {
+            sync?.end();
+            this.releaseMicAfterTts(holdId);
+            checkMicAfterTts();
+          };
 
           window.speechSynthesis.speak(utter);
+          // the speech engine sometimes never starts a line (stuck queue): reset it and give the mic back
+          window.setTimeout(() => {
+            if (started || holdId !== this.ttsSpeakId) return;
+            try {
+              window.speechSynthesis.cancel();
+            } catch {
+              // ignore
+            }
+            sync?.end();
+            this.releaseMicAfterTts(holdId, 0);
+          }, 3000);
         } catch {
-          // Ignore speech engine hiccup
+          // speech engine hiccup: nothing will be said, the mic comes back
+          this.releaseMicAfterTts(holdId);
         }
       }, 45);
+    } else {
+      this.releaseMicAfterTts(holdId);
     }
   }
 }

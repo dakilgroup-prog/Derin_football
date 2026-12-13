@@ -44,6 +44,8 @@ class SoccerGameApp {
   private training!: TrainingSession;
   private inTraining = false;
   private trainingPanel: HTMLElement | null = null;
+  /** voice settings before training forced speech on (restored when training ends) */
+  private trainingVoiceRestore: { enabled: boolean; ttsVolume: number; language: VoiceLanguage; langChanged: boolean } | null = null;
   /** on-screen joystick + buttons, created only on touch devices */
   private touch: TouchControls | null = null;
   private touchHubEl: HTMLElement | null = null;
@@ -596,9 +598,12 @@ class SoccerGameApp {
       const nextLang: VoiceLanguage = this.state.voiceSettings.language === 'tr' ? 'en' : 'tr';
       this.state.voiceSettings.language = nextLang;
       this.voice.setLanguage(nextLang);
+      // training runs in English unless the coach picks a language here; that choice then stays after training
+      if (this.trainingVoiceRestore) this.trainingVoiceRestore.langChanged = true;
       saveCareerState(this.state);
       this.syncLanguageUi();
       this.syncSpeechToggleUi();
+      if (this.inTraining) this.showTrainingPanel();
       this.pushXpToast(
         nextLang === 'tr'
           ? '🇹🇷 Ses Tanıma ve Oyuncu Konuşması: Türkçe'
@@ -822,6 +827,7 @@ class SoccerGameApp {
     `;
 
     container.querySelector('#vs-save')?.addEventListener('click', () => {
+      const prevLang = vs.language;
       vs.enabled = (container.querySelector('#vs-enabled') as HTMLSelectElement).value === 'true';
       vs.language = (container.querySelector('#vs-lang') as HTMLSelectElement).value as VoiceLanguage;
       vs.continuousListening = true;
@@ -831,6 +837,12 @@ class SoccerGameApp {
       vs.ollamaUrl = (container.querySelector('#vs-url') as HTMLInputElement).value.trim();
       vs.ollamaModel = (container.querySelector('#vs-model') as HTMLInputElement).value.trim();
       this.voice.updateSettings(vs);
+      if (vs.language !== prevLang) {
+        this.voice.setLanguage(vs.language);
+        // a language picked during training stays after it
+        if (this.trainingVoiceRestore) this.trainingVoiceRestore.langChanged = true;
+        if (this.inTraining) this.showTrainingPanel();
+      }
       this.syncLanguageUi();
       this.syncSpeechToggleUi();
       saveCareerState(this.state);
@@ -895,6 +907,18 @@ class SoccerGameApp {
     this.match.ball.mesh.visible = false;
     this.match.ball.shadowBlob.visible = false;
     this.sound.updateCrowdExcitement(0);
+    // no crowd at training; the coach and the players can talk (speech recognition + TTS on, restored on leaving)
+    this.sound.setCrowdMuted(true);
+    const vs = this.state.voiceSettings;
+    this.trainingVoiceRestore = { enabled: vs.enabled, ttsVolume: vs.ttsVolume, language: vs.language, langChanged: false };
+    vs.enabled = true;
+    if (vs.ttsVolume <= 0.05) vs.ttsVolume = 0.9;
+    // speech recognition and the players' voices are English at training (the language button switches both)
+    vs.language = 'en';
+    this.voice.updateSettings(vs);
+    this.voice.setLanguage('en');
+    this.syncLanguageUi();
+    this.syncSpeechToggleUi();
 
     this.inTraining = true;
     document.body.classList.add('fpo-training');
@@ -902,13 +926,27 @@ class SoccerGameApp {
     this.showTrainingPanel();
 
     this.state.voiceSettings.continuousListening = true;
-    if (this.state.voiceSettings.enabled) this.voice.startContinuousListening();
+    this.voice.setSpeechEnabled(true);
   }
 
   /** Removes the training players and panel (used when a match is started or training is left). */
   private leaveTrainingScene(): void {
     this.training.stop();
     this.inTraining = false;
+    this.sound.setCrowdMuted(false);
+    const restore = this.trainingVoiceRestore;
+    if (restore) {
+      this.trainingVoiceRestore = null;
+      const vs = this.state.voiceSettings;
+      vs.ttsVolume = restore.ttsVolume;
+      vs.enabled = restore.enabled;
+      if (!restore.langChanged) vs.language = restore.language;
+      this.voice.updateSettings(vs);
+      this.voice.setLanguage(vs.language);
+      if (!restore.enabled) this.voice.setSpeechEnabled(false);
+      this.syncLanguageUi();
+      this.syncSpeechToggleUi();
+    }
     document.body.classList.remove('fpo-training');
     this.trainingPanel?.classList.add('hidden');
     this.match.ball.mesh.visible = true;
@@ -963,8 +1001,8 @@ class SoccerGameApp {
     const status = el.querySelector('#tp-status');
     if (status) {
       status.textContent = tr
-        ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Konuştuktan sonra “dön” de.'
-        : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Say “go back” when you are done.';
+        ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Ona soru sor ya da görev ver (ör. “kaleciyle çalış”); bitince “dön” de.'
+        : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Ask him anything or give him a task (e.g. “work with the goalkeeper”); say “go back” when done.';
     }
   }
 

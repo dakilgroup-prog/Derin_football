@@ -10,6 +10,21 @@ export class MatchSoundEngine {
   private crowdFilter: BiquadFilterNode | null = null;
   private masterVolume = 0.65;
   private isCrowdRunning = false;
+  /** training mode: no crowd at all (murmur, chants, recordings, reactions) */
+  private crowdMuted = false;
+
+  private get crowdVolume(): number {
+    return this.crowdMuted ? 0 : this.masterVolume;
+  }
+
+  /** Silences (or brings back) the crowd: murmur, chants, recordings and reactions. Kicks and whistles still play. */
+  public setCrowdMuted(muted: boolean): void {
+    this.crowdMuted = muted;
+    const v = this.crowdVolume;
+    if (this.crowdGain && this.ctx) this.crowdGain.gain.setTargetAtTime(0.08 * v, this.ctx.currentTime, 0.25);
+    this.chants?.setVolume(v);
+    this.songs?.setVolume(v);
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -27,10 +42,10 @@ export class MatchSoundEngine {
   public setVolume(vol: number): void {
     this.masterVolume = Math.max(0, Math.min(1, vol));
     if (this.crowdGain && this.ctx) {
-      this.crowdGain.gain.setTargetAtTime(0.08 * this.masterVolume, this.ctx.currentTime, 0.2);
+      this.crowdGain.gain.setTargetAtTime(0.08 * this.crowdVolume, this.ctx.currentTime, 0.2);
     }
-    this.chants?.setVolume(this.masterVolume);
-    this.songs?.setVolume(this.masterVolume);
+    this.chants?.setVolume(this.crowdVolume);
+    this.songs?.setVolume(this.crowdVolume);
   }
 
   public startCrowdAmbience(): void {
@@ -65,7 +80,7 @@ export class MatchSoundEngine {
     this.crowdFilter.Q.value = 0.7;
 
     this.crowdGain = ctx.createGain();
-    this.crowdGain.gain.value = 0.08 * this.masterVolume;
+    this.crowdGain.gain.value = 0.08 * this.crowdVolume;
 
     noise.connect(this.crowdFilter);
     this.crowdFilter.connect(this.crowdGain);
@@ -73,12 +88,12 @@ export class MatchSoundEngine {
     noise.start();
 
     // Song-like chants, claps and drum on top of the murmur
-    this.chants = new CrowdChantSynth(ctx, ctx.destination, this.masterVolume);
-    this.songs = new RecordedChantPlayer(ctx, ctx.destination, this.masterVolume);
+    this.chants = new CrowdChantSynth(ctx, ctx.destination, this.crowdVolume);
+    this.songs = new RecordedChantPlayer(ctx, ctx.destination, this.crowdVolume);
   }
 
   public updateCrowdExcitement(dangerZeroToOne: number): void {
-    if (!this.ctx || !this.crowdGain || !this.crowdFilter) return;
+    if (!this.ctx || !this.crowdGain || !this.crowdFilter || this.crowdMuted) return;
     const targetGain = (0.07 + dangerZeroToOne * 0.16) * this.masterVolume;
     const targetFreq = 480 + dangerZeroToOne * 550;
     this.crowdGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.35);
@@ -89,7 +104,7 @@ export class MatchSoundEngine {
 
   public triggerGoalRoar(): void {
     const ctx = this.ensureContext();
-    if (!ctx || !this.crowdGain || !this.crowdFilter) return;
+    if (!ctx || !this.crowdGain || !this.crowdFilter || this.crowdMuted) return;
     const now = ctx.currentTime;
     this.crowdGain.gain.cancelScheduledValues(now);
     this.crowdGain.gain.setTargetAtTime(0.45 * this.masterVolume, now, 0.08);
@@ -102,7 +117,7 @@ export class MatchSoundEngine {
 
   public triggerCrowdReaction(kind: 'wave' | 'shot' | 'applause' | 'gasp'): void {
     const ctx = this.ensureContext();
-    if (!ctx || !this.crowdGain || !this.crowdFilter) return;
+    if (!ctx || !this.crowdGain || !this.crowdFilter || this.crowdMuted) return;
     const now = ctx.currentTime;
     this.crowdGain.gain.cancelScheduledValues(now);
     this.crowdFilter.frequency.cancelScheduledValues(now);

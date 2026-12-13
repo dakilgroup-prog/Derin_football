@@ -1,19 +1,44 @@
 import * as THREE from 'three';
 import { GOAL_DEPTH, GOAL_HEIGHT, GOAL_WIDTH, PITCH_LENGTH, StadiumRenderer } from '../rendering/StadiumRenderer';
 import { AnimClipName, AthleteModelManager, SpawnedAthlete } from '../rendering/AthleteModelManager';
-import { OpenDomainAiEngine } from '../voice/OpenDomainAiEngine';
+import { OpenDomainAiEngine, cleanAndCapWords, withTimeout } from '../voice/OpenDomainAiEngine';
+import { matchName, withoutName, type NameCandidate } from '../voice/NameMatcher';
 import type { VoiceCoachSystem } from '../voice/VoiceCoachSystem';
 import type { PlayerProfile, TeamConfig, VoiceLanguage, VoiceSettings } from '../types/game';
 
 /**
- * Training mode at DERIN FIELD: the user's starting eleven run drills (finishing against the keeper, passing pairs,
- * a jogging loop). Calling a player by name brings him to the camera for a close-up voice chat (AI replies in
- * character, lip-sync, blinks, smiles); "dön" / "go back" sends him back to his drill. The match engine is idle
- * meanwhile; this class owns its own athletes, balls and the camera, and renders through StadiumRenderer.
+ * Training mode at DERIN FIELD. The user's starting eleven train without a pause:
+ *   - finishing circuit: shooters collect a ball, dribble into the shooting zone, shoot at the keeper and jog back
+ *     round a cone to collect the next ball;
+ *   - keeper: tracks the shooter, dives / catches; a caught ball is carried out and punted back to the shooters,
+ *     a parried, missed or conceded ball is fetched (out of the net too), picked up, carried out and punted back;
+ *   - pass and follow: two queues facing each other, pass to the front of the other queue and run after the pass;
+ *   - dribbling slalom: a loop through a line of cones and back at pace, each player with his own ball.
+ * Calling a player by name (matched by sound, so names from any language work; the AI resolves the rest) brings him
+ * to the camera for a close-up voice chat: the AI answers in character and also reads instructions in the coach's
+ * words ("go back", "work with the goalkeeper", "do some passing" …), which send him back or to another drill.
+ * Lip sync, blinks, expressions, hand and head gestures animate him while he talks. The match engine
+ * is idle meanwhile; this class owns its own athletes, balls and the camera, and renders through StadiumRenderer.
  */
 
-type Drill = 'keeper' | 'shoot' | 'pass' | 'jog';
+type Drill = 'keeper' | 'shoot' | 'pass' | 'slalom';
 type TraineeState = 'drill' | 'coming' | 'talking' | 'leaving';
+type ShooterState = 'toBall' | 'dribble' | 'hold' | 'shoot' | 'return';
+type KeeperState = 'ready' | 'dive' | 'hold' | 'getup' | 'fetch' | 'pickup' | 'carry' | 'punt' | 'return';
+
+interface TrainingBall {
+  mesh: THREE.Mesh;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  inNet: boolean;
+  kind: 'shoot' | 'pass' | 'slalom';
+  /** player who has it (at his feet or in his hands); null = loose / flying */
+  holderId: string | null;
+  inHands: boolean;
+  /** a shooter on his way to collect it */
+  reservedBy: string | null;
+  lastPos: THREE.Vector3;
+}
 
 interface Trainee {
   profile: PlayerProfile;
@@ -21,30 +46,33 @@ interface Trainee {
   pos: THREE.Vector3;
   yaw: number;
   drill: Drill;
-  /** drill station (where he goes back to) */
+  /** keeper: his spot on the line */
   home: THREE.Vector3;
-  homeYaw: number;
   state: TraineeState;
-  pairIndex: number;
-  lapOffset: number;
-  /** keeper: sideways dive speed */
-  diveVz: number;
+  handL: THREE.Object3D | null;
+  handR: THREE.Object3D | null;
+  /** distance run with the ball at his feet (drives the touch rhythm) */
+  touch: number;
+  // finishing
+  sState: ShooterState;
+  sBall: TrainingBall | null;
+  sTarget: THREE.Vector3;
+  sTimer: number;
+  sWaypoint: number;
+  holdSince: number;
+  // slalom
+  loopS: number;
+  ownBall: TrainingBall | null;
+  rejoining: boolean;
+  // passing
+  passRunTo: 'A' | 'B' | null;
 }
 
-interface TrainingBall {
-  mesh: THREE.Mesh;
-  pos: THREE.Vector3;
-  vel: THREE.Vector3;
-  inNet: boolean;
-  /** passing pair that owns this ball (-1 = shooting balls) */
-  pair: number;
-  /** player who has it at his feet (null = loose / flying) */
-  holderId: string | null;
-}
-
-interface PassPair {
-  a: Trainee;
-  b: Trainee;
+interface PassDrill {
+  coneA: THREE.Vector3;
+  coneB: THREE.Vector3;
+  qA: Trainee[];
+  qB: Trainee[];
   ball: TrainingBall;
   timer: number;
   kickAt: number;
@@ -60,14 +88,40 @@ export interface TrainingCallbacks {
 
 const HALF_L = PITCH_LENGTH / 2;
 const BALL_R = 0.14;
-const SHOT_SPOT = new THREE.Vector3(36, BALL_R, 0);
+const GRAVITY = 9.81;
+/** rolling deceleration on grass (m/s²) */
+const ROLL_DECEL = 2.65;
+const BOUNCE = 0.55;
+const BOUNCE_GRIP = 0.8;
 const TALK_SPOT = new THREE.Vector3(24, 0, -27);
-const JOG_LOOP: Array<[number, number]> = [
-  [4, -10],
-  [16, -10],
-  [16, 2],
-  [4, 2],
-];
+const GK_LINE_X = HALF_L - 0.6;
+/** where shooters collect balls and where the keeper punts them back to */
+const BAG = new THREE.Vector3(23, 0, 4);
+/** balls this close to the goal are the keeper's to fetch */
+const KEEPER_ZONE_X = HALF_L - 12;
+const PASS_A = new THREE.Vector3(17, 0, -16);
+const PASS_B = new THREE.Vector3(31, 0, -16);
+const SLALOM_Z = -5;
+const SLALOM_BACK_Z = -1;
+const SLALOM_X0 = 2.5;
+const SLALOM_X1 = 17.5;
+
+/** Where a ball kicked with horizontal speed vh and vertical speed vy from height y0 comes to rest (same model as stepBall). */
+function restDistance(vh: number, vy: number, y0: number): number {
+  let x = 0, y = y0, v = vh, w = vy;
+  const h = 1 / 90;
+  for (let i = 0; i < 90 * 20 && (v > 0.01 || y > BALL_R + 1e-3 || w > 0); i++) {
+    w -= GRAVITY * h;
+    x += v * h;
+    y += w * h;
+    if (y <= BALL_R) {
+      y = BALL_R;
+      if (w < -0.6) { w = -w * BOUNCE; v *= BOUNCE_GRIP; } else w = 0;
+      v = Math.max(0, v - ROLL_DECEL * h);
+    }
+  }
+  return x;
+}
 
 function normalize(text: string): string {
   return text
@@ -85,17 +139,70 @@ function normalize(text: string): string {
     .trim();
 }
 
-function detectLang(raw: string, fallback: VoiceLanguage): VoiceLanguage {
-  if (/[çğıöşüİ]/i.test(raw)) return 'tr';
-  const n = normalize(raw);
-  const tr = (n.match(/\b(bir|ve|bu|ne|mi|misin|nasil|neden|kim|nerede|var|yok|icin|ile|cok|bana|sen|ben|hocam|gel|don|evet|hayir|merhaba|selam|bugun|iyi)\b/g) || []).length;
-  const en = (n.match(/\b(the|is|are|what|why|how|who|where|can|do|you|your|me|my|to|for|hello|hi|come|here|go|back|good|today)\b/g) || []).length;
-  return tr > en ? 'tr' : en > tr ? 'en' : fallback;
+/** the whole utterance is just "go back" (anything longer goes to the AI, which also reads instructions) */
+const QUICK_DISMISS_RX =
+  /^(?:(?:ok|okay|alright|right|good|great|thanks|tamam|hadi|peki|evet|tesekkurler)\s+)*(?:go back|go back to training|back to training|back to work|carry on|you can go|off you go|dismissed|that s all|thats all|don|geri don|antrenmana don|antrenmana devam|devam et|gidebilirsin|hadi git|tamam git)(?:\s+(?:now|please|then|thanks|thank you|hocam|simdi|lutfen))*$/;
+const CALL_WORDS_RX = /\b(gel|buraya gel|yanima gel|bakar misin|come|come here|over here|here)\b/g;
+const CALL_WORD_RX = /\b(gel|gelsene|buraya|yanima|bakar misin|come|over here|here|hey)\b/;
+const KEEPER_RX = /\b(kaleci|keeper|goalkeeper|goalie|gk)\b/;
+
+type DrillWord = 'finishing' | 'passing' | 'dribbling';
+const DRILL_OF: Record<DrillWord, Drill> = { finishing: 'shoot', passing: 'pass', dribbling: 'slalom' };
+
+/** Instruction words, for when no AI answers (offline, or the free tier's rate limit). */
+function localIntent(norm: string): { action: 'none' | 'go_back' | 'drill'; drill: DrillWord | null } {
+  if (/\b(goalkeeper|keeper|goalie|shoot|shooting|finishing|shots|kaleci|kaleciyle|sut|bitiricilik)\b/.test(norm)) return { action: 'drill', drill: 'finishing' };
+  if (/\b(pass|passing|passes|one twos?|pas|paslas\w*)\b/.test(norm)) return { action: 'drill', drill: 'passing' };
+  if (/\b(dribbl\w*|cones?|slalom|ball control|top surme|dripling|cubuk|huni)\b/.test(norm)) return { action: 'drill', drill: 'dribbling' };
+  if (/\b(go back|get back|back to (training|work|the drill)|carry on|that s all|thats all|you can go|dismissed|off you go|don|geri don|antrenmana|devam et|gidebilirsin)\b/.test(norm)) {
+    return { action: 'go_back', drill: null };
+  }
+  return { action: 'none', drill: null };
 }
 
-const DISMISS_RX =
-  /\b(don|geri don|antrenmana (don|devam|git)|devam et|hadi git|tamam git|gidebilirsin|go back|back to training|carry on|you can go|off you go|dismissed|that s all)\b/;
-const CALL_WORDS_RX = /\b(gel|buraya gel|yanima gel|bakar misin|come|come here|over here|here)\b/g;
+/** the first {...} in an AI answer, parsed */
+function parseJsonObject(text: string | null): Record<string, unknown> | null {
+  if (!text) return null;
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try {
+    const v = JSON.parse(text.slice(a, b + 1));
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Closed slalom loop: weave through the cones (x = 4, 6 … 16 at z = SLALOM_Z), turn, run back on the side lane. */
+function buildSlalomPath(): { pts: THREE.Vector3[]; cum: number[]; weave: boolean[]; length: number } {
+  const pts: THREE.Vector3[] = [];
+  const weave: boolean[] = [];
+  const A = 0.85;
+  for (let x = SLALOM_X0; x <= SLALOM_X1 + 1e-6; x += 0.25) {
+    // offset is largest at each cone (alternate sides) and fades in / out at the ends
+    const env = THREE.MathUtils.smoothstep(x, SLALOM_X0, 4) * (1 - THREE.MathUtils.smoothstep(x, 16, SLALOM_X1));
+    pts.push(new THREE.Vector3(x, 0, SLALOM_Z + A * env * Math.cos((Math.PI * (x - 4)) / 2)));
+    weave.push(true);
+  }
+  const r = (SLALOM_BACK_Z - SLALOM_Z) / 2;
+  const cz = (SLALOM_BACK_Z + SLALOM_Z) / 2;
+  for (let a = -Math.PI / 2 + 0.2; a < Math.PI / 2; a += 0.2) {
+    pts.push(new THREE.Vector3(SLALOM_X1 + Math.cos(a) * r * 1.2, 0, cz + Math.sin(a) * r));
+    weave.push(false);
+  }
+  for (let x = SLALOM_X1; x >= SLALOM_X0 - 1e-6; x -= 0.5) {
+    pts.push(new THREE.Vector3(x, 0, SLALOM_BACK_Z));
+    weave.push(false);
+  }
+  for (let a = Math.PI / 2 + 0.2; a < (Math.PI * 3) / 2; a += 0.2) {
+    pts.push(new THREE.Vector3(SLALOM_X0 + Math.cos(a) * r * 1.2, 0, cz + Math.sin(a) * r));
+    weave.push(false);
+  }
+  const cum = [0];
+  for (let i = 1; i <= pts.length; i++) cum.push(cum[i - 1] + pts[i - 1].distanceTo(pts[i % pts.length]));
+  return { pts, cum, weave, length: cum[pts.length] };
+}
+const SLALOM = buildSlalomPath();
 
 export class TrainingSession {
   public active = false;
@@ -109,30 +216,40 @@ export class TrainingSession {
   private group = new THREE.Group();
   public trainees: Trainee[] = [];
   private balls: TrainingBall[] = [];
-  private pairs: PassPair[] = [];
+  private passDrill: PassDrill | null = null;
   private keeper: Trainee | null = null;
-  private shooterQueue: Trainee[] = [];
-  private activeShooter: Trainee | null = null;
-  private shotPhase: 'idle' | 'walkup' | 'runup' | 'flight' | 'after' = 'idle';
-  private shotTimer = 2.0;
-  private shotBall: TrainingBall | null = null;
+  private gkState: KeeperState = 'ready';
+  private gkTimer = 0;
+  /** the shot the keeper is dealing with (until he has punted it back) */
+  private gkBall: TrainingBall | null = null;
+  private gkReacted = false;
+  private shotInFlight: TrainingBall | null = null;
   private shotSaved = false;
   private shotTarget = new THREE.Vector3();
-  private keeperReacted = false;
   private clock = 0;
   private teamName = '';
 
   private talker: Trainee | null = null;
   private ai = new OpenDomainAiEngine();
+  /** separate engine (no conversation memory) for working out which player a misheard name means */
+  private nameAi = new OpenDomainAiEngine();
+  private nameAsking = false;
   private pendingQuestion: string | null = null;
   private aiBusy = false;
-  private browPulse = 0;
+  private aiBusySince = 0;
+  /** bumps on every question and on every change of talker: an answer that arrives late for an old one is dropped */
+  private askSeq = 0;
+  /** what the coach said while the player was still thinking (answered next, not dropped) */
+  private queuedAsk: string | null = null;
+  /** the talker goes back to training once his answer is said (clock time; -1 = stays) */
+  private leaveAt = -1;
 
   // camera
   private camPos = new THREE.Vector3(18, 16, -44);
   private camLook = new THREE.Vector3(26, 0, -8);
   private readonly tmpV = new THREE.Vector3();
   private readonly tmpV2 = new THREE.Vector3();
+  private readonly tmpV3 = new THREE.Vector3();
 
   constructor(
     stadium: StadiumRenderer,
@@ -150,11 +267,9 @@ export class TrainingSession {
     this.callbacks = callbacks;
   }
 
-  /** language of the coach's last words (falls back to the settings) - canned lines follow it */
-  private spokenLang: VoiceLanguage | null = null;
-
+  /** the selected language: speech recognition, replies and the players' voices all use it */
   private get lang(): VoiceLanguage {
-    return this.spokenLang ?? (this.getSettings().language === 'tr' ? 'tr' : 'en');
+    return this.getSettings().language === 'tr' ? 'tr' : 'en';
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -177,41 +292,52 @@ export class TrainingSession {
     );
 
     if (gk) {
-      this.keeper = this.spawn(gk, team, true, 'keeper', new THREE.Vector3(HALF_L - 0.6, 0, 0), -Math.PI / 2);
+      this.keeper = this.spawn(gk, team, true, 'keeper', new THREE.Vector3(GK_LINE_X, 0, 0), -Math.PI / 2);
+      this.gkState = 'ready';
     }
+    // finishing: 3 attackers; passing: the next 4 (2 at least); the rest dribble the slalom
     const shooters = outfield.slice(0, 3);
+    const rest = outfield.slice(3);
+    const passers = rest.length >= 2 ? rest.slice(0, 4) : [];
+    const dribblers = rest.slice(passers.length);
+
     shooters.forEach((p, i) => {
-      const t = this.spawn(p, team, false, 'shoot', this.queueSpot(i), Math.PI / 2);
-      this.shooterQueue.push(t);
-    });
-    const passers = outfield.slice(3, 7);
-    for (let k = 0; k + 1 < passers.length; k += 2) {
-      const pi = k / 2;
-      const z = -14 - pi * 7;
-      const a = this.spawn(passers[k], team, false, 'pass', new THREE.Vector3(20, 0, z), Math.PI / 2);
-      const b = this.spawn(passers[k + 1], team, false, 'pass', new THREE.Vector3(32, 0, z), -Math.PI / 2);
-      a.pairIndex = b.pairIndex = pi;
-      const ball = this.makeBall(pi);
-      ball.holderId = a.profile.id;
-      this.pairs.push({ a, b, ball, timer: 1 + Math.random(), kickAt: -1, passer: null });
-    }
-    const joggers = outfield.slice(7);
-    joggers.forEach((p, i) => {
-      const t = this.spawn(p, team, false, 'jog', new THREE.Vector3(JOG_LOOP[0][0], 0, JOG_LOOP[0][1]), 0);
-      t.lapOffset = i / Math.max(1, joggers.length);
-      const start = this.jogPoint(this.clock * 0 + t.lapOffset);
-      t.pos.copy(start.pos);
-      t.home.copy(start.pos);
+      const t = this.spawn(p, team, false, 'shoot', new THREE.Vector3(BAG.x + 1 + i * 1.5, 0, BAG.z + 2 + i), Math.PI / 2);
+      t.sState = 'toBall';
+      t.sTimer = i * 1.2; // staggered start
+      t.loopS = i * 2.1; // phase on the jog round the bag while no ball is free
     });
 
-    // shooting balls: a small bag next to the spot
-    for (let i = 0; i < 6; i++) {
-      const b = this.makeBall(-1);
-      b.pos.set(SHOT_SPOT.x - 3 + (i % 3) * 0.32, BALL_R, -3.2 - Math.floor(i / 3) * 0.32);
-      this.balls.push(b);
+    if (passers.length >= 2) {
+      const ball = this.makeBall('pass');
+      const pd: PassDrill = { coneA: PASS_A.clone(), coneB: PASS_B.clone(), qA: [], qB: [], ball, timer: 1, kickAt: -1, passer: null };
+      passers.forEach((p, i) => {
+        const t = this.spawn(p, team, false, 'pass', new THREE.Vector3(), 0);
+        (i % 2 === 0 ? pd.qA : pd.qB).push(t);
+      });
+      pd.qA.forEach((t, k) => { t.pos.copy(this.queueSlot(pd, 'A', k)); t.yaw = Math.PI / 2; });
+      pd.qB.forEach((t, k) => { t.pos.copy(this.queueSlot(pd, 'B', k)); t.yaw = -Math.PI / 2; });
+      ball.holderId = pd.qA[0].profile.id;
+      this.passDrill = pd;
     }
+
+    dribblers.forEach((p, i) => {
+      const t = this.spawn(p, team, false, 'slalom', new THREE.Vector3(), 0);
+      t.loopS = (i / Math.max(1, dribblers.length)) * SLALOM.length;
+      const at = this.slalomAt(t.loopS);
+      t.pos.copy(at.pos);
+      t.yaw = at.yaw;
+      t.ownBall = this.makeBall('slalom');
+      t.ownBall.holderId = t.profile.id;
+    });
+
+    // shooting balls lie by the bag
+    for (let i = 0; i < 6; i++) {
+      const b = this.makeBall('shoot');
+      b.pos.set(BAG.x - 1 + (i % 3) * 0.5, BALL_R, BAG.z - 1.2 - Math.floor(i / 3) * 0.5);
+    }
+    for (const b of this.balls) b.lastPos.copy(b.pos);
     this.addCones();
-    this.shotTimer = 2.5;
     this.callbacks.onRosterChanged();
     this.callbacks.onStatus(this.hintText());
   }
@@ -224,29 +350,22 @@ export class TrainingSession {
     this.trainees = [];
     for (const b of this.balls) this.group.remove(b.mesh);
     this.balls = [];
-    this.pairs = [];
-    this.shooterQueue = [];
-    this.activeShooter = null;
-    this.shotPhase = 'idle';
-    this.shotBall = null;
+    this.passDrill = null;
     this.keeper = null;
+    this.gkBall = null;
+    this.shotInFlight = null;
     this.talker = null;
     this.pendingQuestion = null;
+    this.resetAsk();
     this.group.clear();
     this.stadium.scene.remove(this.group);
     this.active = false;
   }
 
-  private spawn(
-    profile: PlayerProfile,
-    team: TeamConfig,
-    isGK: boolean,
-    drill: Drill,
-    home: THREE.Vector3,
-    yaw: number
-  ): Trainee {
+  private spawn(profile: PlayerProfile, team: TeamConfig, isGK: boolean, drill: Drill, home: THREE.Vector3, yaw: number): Trainee {
     const athlete = this.models.spawnAthlete(profile, team, isGK);
     this.group.add(athlete.root);
+    const find = (n: string) => athlete.model.getObjectByName(`mixamorig${n}`) || athlete.model.getObjectByName(`mixamorig:${n}`) || null;
     const t: Trainee = {
       profile,
       athlete,
@@ -254,11 +373,20 @@ export class TrainingSession {
       yaw,
       drill,
       home: home.clone(),
-      homeYaw: yaw,
       state: 'drill',
-      pairIndex: -1,
-      lapOffset: 0,
-      diveVz: 0,
+      handL: find('LeftHand'),
+      handR: find('RightHand'),
+      touch: Math.random() * 2,
+      sState: 'toBall',
+      sBall: null,
+      sTarget: new THREE.Vector3(),
+      sTimer: 0,
+      sWaypoint: 0,
+      holdSince: 0,
+      loopS: 0,
+      ownBall: null,
+      rejoining: false,
+      passRunTo: null,
     };
     athlete.root.position.copy(t.pos);
     athlete.root.rotation.y = yaw;
@@ -267,66 +395,40 @@ export class TrainingSession {
     return t;
   }
 
-  private makeBall(pair: number): TrainingBall {
+  private makeBall(kind: TrainingBall['kind']): TrainingBall {
     const mesh = this.ballTemplate.clone();
     mesh.visible = true;
     this.group.add(mesh);
     const b: TrainingBall = {
       mesh,
-      pos: new THREE.Vector3(),
+      pos: new THREE.Vector3(0, BALL_R, 0),
       vel: new THREE.Vector3(),
       inNet: false,
-      pair,
+      kind,
       holderId: null,
+      inHands: false,
+      reservedBy: null,
+      lastPos: new THREE.Vector3(),
     };
-    if (pair >= 0) this.balls.push(b);
+    this.balls.push(b);
     return b;
   }
 
   private addCones(): void {
     const geo = new THREE.ConeGeometry(0.11, 0.3, 12);
     const mat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.6 });
-    const spots: Array<[number, number]> = [
-      ...JOG_LOOP,
-      [SHOT_SPOT.x - 2.6, -0.8],
-      [SHOT_SPOT.x - 2.6, 0.8],
-      [19, -14],
-      [33, -14],
-      [19, -21],
-      [33, -21],
-    ];
-    for (const [x, z] of spots) {
-      const c = new THREE.Mesh(geo, mat);
+    const matY = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.6 });
+    const spots: Array<[number, number, THREE.Material]> = [];
+    for (let x = 4; x <= 16; x += 2) spots.push([x, SLALOM_Z, mat]);
+    spots.push([PASS_A.x, PASS_A.z, matY], [PASS_B.x, PASS_B.z, matY]);
+    // shooting zone corners and the cone the shooters run round
+    spots.push([35, -7.5, mat], [35, 7.5, mat], [31, 13, matY], [31, -13, matY]);
+    for (const [x, z, m] of spots) {
+      const c = new THREE.Mesh(geo, m);
       c.position.set(x, 0.15, z);
       c.castShadow = true;
       this.group.add(c);
     }
-  }
-
-  private queueSpot(i: number): THREE.Vector3 {
-    return new THREE.Vector3(SHOT_SPOT.x - 6 - i * 1.4, 0, -1.8);
-  }
-
-  private jogPoint(u: number): { pos: THREE.Vector3; yaw: number } {
-    const segLens = JOG_LOOP.map((p, i) => {
-      const q = JOG_LOOP[(i + 1) % JOG_LOOP.length];
-      return Math.hypot(q[0] - p[0], q[1] - p[1]);
-    });
-    const total = segLens.reduce((a, b) => a + b, 0);
-    let d = (((u % 1) + 1) % 1) * total;
-    for (let i = 0; i < JOG_LOOP.length; i++) {
-      if (d <= segLens[i]) {
-        const p = JOG_LOOP[i];
-        const q = JOG_LOOP[(i + 1) % JOG_LOOP.length];
-        const f = d / segLens[i];
-        return {
-          pos: new THREE.Vector3(p[0] + (q[0] - p[0]) * f, 0, p[1] + (q[1] - p[1]) * f),
-          yaw: Math.atan2(q[0] - p[0], q[1] - p[1]),
-        };
-      }
-      d -= segLens[i];
-    }
-    return { pos: new THREE.Vector3(JOG_LOOP[0][0], 0, JOG_LOOP[0][1]), yaw: 0 };
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -336,35 +438,58 @@ export class TrainingSession {
     if (!this.active) return;
     this.clock += dt;
 
-    this.stepShooting(dt);
-    for (const pair of this.pairs) this.stepPair(pair, dt);
+    this.stepKeeper(dt);
     for (const t of this.trainees) {
       if (t.state !== 'drill') this.stepVisit(t, dt);
-      else if (t.drill === 'jog') this.stepJogger(t, dt);
+      else if (t.drill === 'shoot') this.stepShooter(t, dt);
+      else if (t.drill === 'slalom') this.stepSlalom(t, dt);
     }
-    for (const b of this.balls) this.stepBall(b, dt);
-    if (this.shotBall && !this.balls.includes(this.shotBall)) this.stepBall(this.shotBall, dt);
+    if (this.passDrill) this.stepPassing(this.passDrill, dt);
+    for (const b of this.balls) if (!b.holderId) this.stepBall(b, dt);
 
     const camPos = this.stadium.camera.position;
     for (const t of this.trainees) {
       t.athlete.root.position.copy(t.pos);
       t.athlete.root.rotation.y = t.yaw;
-      const look =
-        t === this.talker && (t.state === 'talking' || t.state === 'coming')
-          ? camPos
-          : t.drill === 'keeper' || t.drill === 'shoot'
-          ? this.shotBall?.pos ?? SHOT_SPOT
-          : t.drill === 'pass'
-          ? this.pairs[t.pairIndex]?.ball.pos ?? null
-          : null;
-      t.athlete.update(dt, look);
+      t.athlete.update(dt, this.lookTarget(t, camPos));
     }
-    this.updateFace(dt);
+    // balls at feet / in hands follow their holder (hands need the posed bones)
+    for (const b of this.balls) {
+      if (b.holderId) this.placeHeldBall(b);
+      b.mesh.position.copy(b.pos);
+      const mx = b.pos.x - b.lastPos.x;
+      const mz = b.pos.z - b.lastPos.z;
+      const moved = Math.hypot(mx, mz);
+      if (moved > 1e-4 && !b.inHands && b.pos.y < BALL_R + 0.05) {
+        b.mesh.rotateOnWorldAxis(this.tmpV2.set(mz, 0, -mx).normalize(), moved / BALL_R);
+      }
+      b.lastPos.copy(b.pos);
+    }
+    this.updateFace();
+    // an instruction was answered: he leaves when he has finished saying so
+    const tk = this.talker;
+    if (tk && this.leaveAt > 0 && this.clock > this.leaveAt && ((!this.voice.speakingTts && !tk.athlete.isSpeaking) || this.clock > this.leaveAt + 9)) {
+      this.leaveAt = -1;
+      this.dismiss(false);
+    }
     this.updateCamera(dt);
-    this.stadium.updateAndRender(dt, this.shotBall?.pos ?? SHOT_SPOT);
+    this.stadium.updateAndRender(dt, this.shotInFlight?.pos ?? this.gkBall?.pos ?? BAG);
   }
 
-  private moveToward(t: Trainee, target: THREE.Vector3, speed: number, dt: number): number {
+  private lookTarget(t: Trainee, camPos: THREE.Vector3): THREE.Vector3 | null {
+    if (t === this.talker && (t.state === 'talking' || t.state === 'coming')) return camPos;
+    if (t.state !== 'drill') return null;
+    if (t.drill === 'keeper') {
+      if (this.gkBall && this.gkState !== 'carry' && this.gkState !== 'punt') return this.gkBall.pos;
+      const s = this.trainees.find((x) => x.drill === 'shoot' && x.sBall && x.sState !== 'toBall' && x.sState !== 'return');
+      return s?.sBall?.pos ?? null;
+    }
+    if (t.drill === 'shoot') return t.sBall?.pos ?? null;
+    if (t.drill === 'pass') return this.passDrill?.ball.pos ?? null;
+    return t.ownBall?.pos ?? null;
+  }
+
+  private moveToward(t: Trainee, target: THREE.Vector3, speed: number, dt: number, turnRate = 10): number {
     const dx = target.x - t.pos.x;
     const dz = target.z - t.pos.z;
     const d = Math.hypot(dx, dz);
@@ -372,7 +497,7 @@ export class TrainingSession {
       const step = Math.min(d, speed * dt);
       t.pos.x += (dx / d) * step;
       t.pos.z += (dz / d) * step;
-      this.turnToward(t, Math.atan2(dx, dz), dt, 10);
+      if (d > 0.08) this.turnToward(t, Math.atan2(dx, dz), dt, turnRate);
     }
     return d;
   }
@@ -384,95 +509,524 @@ export class TrainingSession {
     t.yaw += diff * Math.min(1, dt * rate);
   }
 
-  private locomotion(t: Trainee, speed: number): void {
-    if (speed > 5) t.athlete.setClip('Sprint', speed / 4.85, false);
+  private faceToward(t: Trainee, p: THREE.Vector3, dt: number, rate = 6): void {
+    this.turnToward(t, Math.atan2(p.x - t.pos.x, p.z - t.pos.z), dt, rate);
+  }
+
+  private locomotion(t: Trainee, speed: number, withBall = false): void {
+    if (t.athlete.isOneShotActive) return;
+    if (withBall && speed > 0.3) t.athlete.setClip('Dribble', Math.max(0.8, speed / 3.4), false);
+    else if (speed > 5) t.athlete.setClip('Sprint', speed / 4.85, false);
     else if (speed > 1.8) t.athlete.setClip('Jog', Math.max(0.85, speed / 3.3), false);
     else if (speed > 0.2) t.athlete.setClip('Walk', Math.max(0.8, speed / 1.32), false);
     else t.athlete.setClip(t.drill === 'keeper' ? 'KeeperReady' : 'Idle', 1, false);
   }
 
-  // ---- jogging loop ----
-  private stepJogger(t: Trainee, dt: number): void {
-    const LOOP_SPEED = 3.1;
-    const perimeter = 48;
-    const want = this.jogPoint(this.clock * (LOOP_SPEED / perimeter) + t.lapOffset);
-    const d = Math.hypot(want.pos.x - t.pos.x, want.pos.z - t.pos.z);
-    if (d > 1.0) {
-      // catching up with his place in the loop (after a chat)
-      this.moveToward(t, want.pos, 4.6, dt);
-      this.locomotion(t, 4.6);
-    } else {
-      t.pos.lerp(want.pos, Math.min(1, dt * 6));
-      this.turnToward(t, want.yaw, dt, 8);
-      t.athlete.setClip('Jog', 0.95, false);
+  /** Ball at a player's feet (with a touch every ~1.4 m while running) or in his hands. */
+  private placeHeldBall(b: TrainingBall): void {
+    const t = this.trainees.find((x) => x.profile.id === b.holderId);
+    if (!t) {
+      b.holderId = null;
+      return;
+    }
+    b.vel.set(0, 0, 0);
+    if (b.inHands) {
+      const a = t.athlete;
+      a.root.updateMatrixWorld(true);
+      if (t.handL && t.handR) {
+        t.handL.getWorldPosition(this.tmpV3);
+        b.pos.copy(t.handR.getWorldPosition(this.tmpV2)).add(this.tmpV3).multiplyScalar(0.5);
+        // the ball sits between the palms, a little in front of the wrists
+        b.pos.x += Math.sin(t.yaw) * 0.06;
+        b.pos.z += Math.cos(t.yaw) * 0.06;
+      } else {
+        b.pos.set(t.pos.x + Math.sin(t.yaw) * 0.3, 1.15, t.pos.z + Math.cos(t.yaw) * 0.3);
+      }
+      return;
+    }
+    const f = t.touch / 1.4 - Math.floor(t.touch / 1.4);
+    const ahead = 0.36 + 0.26 * (1 - f) * (1 - f);
+    b.pos.set(t.pos.x + Math.sin(t.yaw) * ahead, BALL_R, t.pos.z + Math.cos(t.yaw) * ahead);
+  }
+
+  /** The player lets go of whatever ball he has (called away). */
+  private releaseBalls(t: Trainee): void {
+    for (const b of this.balls) {
+      if (b.holderId === t.profile.id) {
+        b.holderId = null;
+        if (b.inHands) {
+          b.inHands = false;
+          b.vel.set(0, 0, 0);
+        }
+      }
+      if (b.reservedBy === t.profile.id) b.reservedBy = null;
+    }
+    t.athlete.setCarryPose?.(false);
+    if (t.drill === 'shoot') {
+      t.sBall = null;
+      t.sState = 'toBall';
     }
   }
 
-  // ---- passing pairs ----
-  private stepPair(p: PassPair, dt: number): void {
-    const ball = p.ball;
-    const available = (t: Trainee) => t.state === 'drill';
-    for (const t of [p.a, p.b]) {
-      if (!available(t)) continue;
-      const other = t === p.a ? p.b : p.a;
-      // stand at the station facing the partner (step toward the ball when it is coming to him)
-      const target = ball.holderId === null && ball.vel.lengthSq() > 0.5 && this.isComingTo(ball, t) ? this.tmpV.set(t.home.x, 0, ball.pos.z) : t.home;
-      const d = this.moveToward(t, target, 2.2, dt);
-      if (d < 0.05) this.turnToward(t, Math.atan2(other.pos.x - t.pos.x, other.pos.z - t.pos.z), dt, 6);
-      if (p.passer !== t && !t.athlete.isOneShotActive) this.locomotion(t, d > 0.05 ? 1.2 : 0);
+  // ---- finishing circuit (shooters) ----
+  private freeShootBall(t: Trainee): TrainingBall | null {
+    let best: TrainingBall | null = null;
+    let bd = Infinity;
+    for (const b of this.balls) {
+      if (b.kind !== 'shoot' || b.holderId || b.inNet || b === this.gkBall || b === this.shotInFlight) continue;
+      if (b.reservedBy && b.reservedBy !== t.profile.id) continue;
+      if (b.pos.x > KEEPER_ZONE_X || b.vel.lengthSq() > 2.5 || b.pos.y > 0.5) continue;
+      const d = b.pos.distanceTo(t.pos);
+      if (d < bd) { bd = d; best = b; }
     }
+    return best;
+  }
 
-    const holder = ball.holderId === p.a.profile.id ? p.a : ball.holderId === p.b.profile.id ? p.b : null;
-    if (holder) {
-      const fx = Math.sin(holder.yaw);
-      const fz = Math.cos(holder.yaw);
-      ball.pos.set(holder.pos.x + fx * 0.42, BALL_R, holder.pos.z + fz * 0.42);
-      ball.vel.set(0, 0, 0);
-      const mate = holder === p.a ? p.b : p.a;
-      if (holder.state !== 'drill') {
-        // he was called away with the ball: leave it at his station
-        ball.holderId = null;
+  private stepShooter(t: Trainee, dt: number): void {
+    t.sTimer -= dt;
+    switch (t.sState) {
+      case 'toBall': {
+        if (t.sTimer > 0) {
+          this.locomotion(t, 0);
+          return;
+        }
+        const ball = t.sBall && !t.sBall.holderId ? t.sBall : this.freeShootBall(t);
+        if (!ball) {
+          // no ball yet: jog gently round the bag while the keeper brings one back
+          const a = this.clock * 0.6 + t.loopS;
+          const d = this.moveToward(t, this.tmpV.set(BAG.x + Math.cos(a) * 2.5, 0, BAG.z + 2 + Math.sin(a) * 2.5), 2.4, dt);
+          this.locomotion(t, d > 0.1 ? 2.4 : 0);
+          return;
+        }
+        t.sBall = ball;
+        ball.reservedBy = t.profile.id;
+        const d = this.moveToward(t, ball.pos, 4.0, dt);
+        this.locomotion(t, 4.0);
+        if (d < 0.55) {
+          ball.holderId = t.profile.id;
+          ball.inHands = false;
+          ball.reservedBy = null;
+          t.sState = 'dribble';
+          t.sTarget.set(35.8 + Math.random() * 1.6, 0, (Math.random() * 2 - 1) * 6.5);
+        }
         return;
       }
-      if (!available(mate)) return; // partner is away: wait with the ball
-      p.timer -= dt;
-      if (p.timer <= 0 && p.kickAt < 0) {
-        holder.athlete.setClip('Pass', 1.1, true);
-        p.passer = holder;
-        p.kickAt = 0.3;
+      case 'dribble': {
+        const d = this.moveToward(t, t.sTarget, 4.2, dt, 6);
+        t.touch += 4.2 * dt;
+        this.locomotion(t, 4.2, true);
+        if (d < 0.3) {
+          t.sState = 'hold';
+          t.holdSince = this.clock;
+          t.sTimer = 0;
+        }
+        return;
       }
-      if (p.kickAt >= 0) {
-        p.kickAt -= dt;
-        if (p.kickAt < 0) {
+      case 'hold': {
+        const goal = this.tmpV2.set(HALF_L, 0, 0);
+        const first = this.trainees
+          .filter((x) => x.drill === 'shoot' && x.state === 'drill' && x.sState === 'hold')
+          .sort((a, b) => a.holdSince - b.holdSince)[0];
+        const gkReady = !this.keeper || (this.keeper.state === 'drill' && this.gkState === 'ready');
+        if (first === t && gkReady && !this.shotInFlight && t.sTimer <= 0 && Math.abs(this.angleTo(t, goal)) < 0.25) {
+          t.sState = 'shoot';
+          t.sTimer = 0.21;
+          t.athlete.setClip('Shoot', 1.08, true);
+          return;
+        }
+        // waiting for the keeper: keep the ball moving round the spot, then face the goal
+        if (t.sTimer <= 0 && (first !== t || !gkReady || this.shotInFlight)) {
+          t.sTimer = 1.2 + Math.random() * 0.8;
+          t.sWaypoint = (t.sWaypoint + 1) % 4;
+        }
+        const wiggle = this.tmpV.set(t.sTarget.x + [0, -1.4, 0, 1.0][t.sWaypoint], 0, t.sTarget.z + [1.2, 0, -1.2, 0][t.sWaypoint]);
+        const ready = first === t && gkReady && !this.shotInFlight;
+        if (ready) {
+          wiggle.copy(t.sTarget);
+          t.sTimer = Math.min(t.sTimer, 0.35);
+        }
+        const d = this.moveToward(t, wiggle, 1.8, dt, 6);
+        if (d > 0.1) {
+          t.touch += 1.8 * dt;
+          this.locomotion(t, 1.8, true);
+        } else {
+          this.faceToward(t, goal, dt, 7);
+          this.locomotion(t, 0);
+        }
+        return;
+      }
+      case 'shoot': {
+        if (t.sTimer <= 0 && t.sBall && t.sBall.holderId === t.profile.id) {
+          this.strike(t, t.sBall);
+          t.sTimer = 0.75;
+          t.sBall = null;
+        } else if (t.sTimer <= 0 && !t.athlete.isOneShotActive) {
+          t.sState = 'return';
+          t.sWaypoint = 0;
+        }
+        return;
+      }
+      case 'return': {
+        const side = t.pos.z >= 0 ? 1 : -1;
+        const target = t.sWaypoint === 0 ? this.tmpV.set(31, 0, 13 * side) : this.tmpV.set(BAG.x + 1.5, 0, BAG.z + 1);
+        const d = this.moveToward(t, target, 4.3, dt);
+        this.locomotion(t, 4.3);
+        if (d < 1.0) {
+          if (t.sWaypoint === 0) t.sWaypoint = 1;
+          else {
+            t.sState = 'toBall';
+            t.sTimer = 0;
+          }
+        }
+        return;
+      }
+    }
+  }
+
+  private angleTo(t: Trainee, p: THREE.Vector3): number {
+    let diff = Math.atan2(p.x - t.pos.x, p.z - t.pos.z) - t.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
+
+  private strike(s: Trainee, ball: TrainingBall): void {
+    const power = s.profile.attributes.shotPower ?? 75;
+    const finishing = s.profile.attributes.finishing ?? 75;
+    ball.holderId = null;
+    ball.inHands = false;
+    const miss = Math.random() < 0.12 - (finishing - 75) * 0.003; // now and then wide or over
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const z = miss ? side * (GOAL_WIDTH / 2 + 0.4 + Math.random() * 1.6) : side * (0.6 + Math.random() * 2.8);
+    const y = 0.25 + Math.random() * (GOAL_HEIGHT - 0.6);
+    this.shotTarget.set(HALF_L + 0.4, y, z);
+    const spd = 19 + (power / 100) * 7;
+    const dir = this.tmpV.set(this.shotTarget.x - ball.pos.x, 0, this.shotTarget.z - ball.pos.z);
+    const flatDist = dir.length();
+    dir.normalize();
+    const tFlight = flatDist / spd;
+    const vy = (y - BALL_R + 0.5 * GRAVITY * tFlight * tFlight) / tFlight;
+    ball.vel.set(dir.x * spd, vy, dir.z * spd);
+    // corners beat the keeper more often; good finishers more still
+    const cornerness = Math.min(1, Math.abs(z) / (GOAL_WIDTH / 2));
+    this.shotSaved = !miss && Math.random() > 0.35 + cornerness * 0.3 + (finishing - 75) * 0.006;
+    this.shotInFlight = ball;
+    if (this.keeper && this.keeper.state === 'drill') {
+      this.gkBall = ball;
+      this.gkState = 'dive';
+      this.gkTimer = 0;
+      this.gkReacted = false;
+    }
+  }
+
+  // ---- keeper ----
+  private stepKeeper(dt: number): void {
+    const gk = this.keeper;
+    const shot = this.shotInFlight;
+    if (!gk || gk.state !== 'drill') {
+      // no keeper on the line: a finished shot ends up back with the shooters
+      if (shot && (shot.inNet || shot.pos.x > HALF_L + 1 || shot.vel.lengthSq() < 0.5)) {
+        this.shotInFlight = null;
+        if (!gk) this.respawnShootBall(shot);
+      }
+      return;
+    }
+    this.gkTimer += dt;
+    const ball = this.gkBall;
+    switch (this.gkState) {
+      case 'ready': {
+        // a ball left in the net or by the goal (it arrived while he was busy with another): he collects it before the
+        // next shot, otherwise the shooters would run out of balls
+        if (!this.shotInFlight && !this.trainees.some((x) => x.drill === 'shoot' && x.sState === 'shoot')) {
+          const stray = this.balls.find(
+            (b) => b.kind === 'shoot' && !b.holderId && (b.inNet || (b.pos.x > KEEPER_ZONE_X && b.vel.lengthSq() < 1))
+          );
+          if (stray) {
+            stray.reservedBy = null;
+            this.gkBall = stray;
+            this.gkState = 'fetch';
+            this.gkTimer = 0;
+            return;
+          }
+        }
+        // follow the ball of the shooter who is up next, a third of the way across
+        const s = this.trainees.find((x) => x.drill === 'shoot' && x.state === 'drill' && x.sBall && (x.sState === 'hold' || x.sState === 'dribble'));
+        const z = s?.sBall ? THREE.MathUtils.clamp(s.sBall.pos.z * 0.3, -1.6, 1.6) : 0;
+        const d = this.moveToward(gk, this.tmpV.set(GK_LINE_X, 0, z), 2.2, dt);
+        this.turnToward(gk, -Math.PI / 2, dt, 6);
+        if (!gk.athlete.isOneShotActive) gk.athlete.setClip(d > 0.08 ? 'KeeperShuffle' : 'KeeperReady', 1, false);
+        return;
+      }
+      case 'dive': {
+        if (!ball) { this.gkState = 'return'; return; }
+        if (!this.gkReacted && this.gkTimer > 0.17) {
+          this.gkReacted = true;
+          const dz = this.shotTarget.z - gk.pos.z;
+          const isLeft = dz > 0; // keeper faces -x
+          const high = this.shotTarget.y > 0.95;
+          const clip: AnimClipName =
+            Math.abs(dz) < 0.7
+              ? this.shotTarget.y > 1.6 ? 'KeeperJumpHigh' : this.shotTarget.y > 0.72 ? 'KeeperCatchChest' : 'KeeperSaveLowCenter'
+              : high ? (isLeft ? 'DiveLeft' : 'DiveRight') : isLeft ? 'KeeperDiveLowLeft' : 'KeeperDiveLowRight';
+          gk.athlete.setClip(clip, 1.08, true);
+          const reach = this.shotSaved ? dz : dz * 0.55;
+          this.diveVz = Math.abs(dz) < 0.7 ? 0 : reach * 2.6;
+        }
+        gk.pos.z = THREE.MathUtils.clamp(gk.pos.z + this.diveVz * dt, -GOAL_WIDTH / 2, GOAL_WIDTH / 2);
+        this.diveVz *= Math.max(0, 1 - dt * 2.2);
+        if (this.shotSaved && ball.pos.x > HALF_L - 1.1 && !ball.inNet && !ball.holderId) {
+          this.shotInFlight = null;
+          const dz = Math.abs(this.shotTarget.z - gk.pos.z);
+          if (dz < 1.4 && this.shotTarget.y < 2.0 && Math.random() < 0.75) {
+            // held: the ball is his
+            ball.holderId = gk.profile.id;
+            ball.inHands = true;
+            this.gkState = 'hold';
+            this.gkTimer = 0;
+            this.speakShort(gk, this.lang === 'tr' ? ['Benim!', 'Yakaladım!', 'Tamam!'] : ['Mine!', 'Got it!', 'Keeper!']);
+          } else {
+            // parried: it drops in front of him, he goes after it
+            ball.vel.set(-2.5 - Math.random() * 2.5, 1.6 + Math.random(), (Math.random() - 0.5) * 5);
+            this.gkState = 'getup';
+            this.gkTimer = 0;
+          }
+          return;
+        }
+        if (ball.inNet || this.gkTimer > 2.0) {
+          this.shotInFlight = null;
+          this.gkState = 'getup';
+          this.gkTimer = 0;
+          const shooter = this.trainees.find((x) => x.drill === 'shoot' && x.sState === 'shoot');
+          if (ball.inNet) this.speakShort(shooter ?? null, this.lang === 'tr' ? ['Gooool!', 'İşte bu!', 'Köşeye!'] : ['Goal!', 'Top bin!', 'Yes!']);
+        }
+        return;
+      }
+      case 'hold': {
+        if (!gk.athlete.isOneShotActive && this.gkTimer > 0.8) this.startCarry();
+        else if (!gk.athlete.isOneShotActive) gk.athlete.setClip('KeeperReady', 1, false);
+        return;
+      }
+      case 'getup': {
+        if (!ball) { this.gkState = 'return'; return; }
+        // up off the ground, then after the ball once it has slowed down
+        if (!gk.athlete.isOneShotActive && this.gkTimer > 0.5 && (ball.inNet || ball.vel.lengthSq() < 9)) {
+          this.gkState = 'fetch';
+          this.gkTimer = 0;
+        } else if (!gk.athlete.isOneShotActive) gk.athlete.setClip('KeeperReady', 1, false);
+        return;
+      }
+      case 'fetch': {
+        if (!ball) { this.gkState = 'return'; return; }
+        if (ball.holderId && ball.holderId !== gk.profile.id) { this.gkBall = null; this.gkState = 'return'; return; }
+        const target = this.tmpV.set(Math.min(ball.pos.x, HALF_L + GOAL_DEPTH - 0.45), 0, ball.pos.z);
+        // a wide ball beside the goal is reached round the post, not through the side netting
+        if (target.x > HALF_L && Math.abs(target.z) > GOAL_WIDTH / 2 && gk.pos.x < HALF_L && Math.abs(gk.pos.z) < Math.abs(target.z) - 0.4) {
+          target.set(HALF_L - 0.4, 0, target.z);
+        }
+        // stand just short of the ball, on the side he comes from
+        const dx = target.x - gk.pos.x, dz = target.z - gk.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const speed = dist > 3 ? 4.2 : 1.8;
+        if (dist > 0.5) {
+          target.x -= (dx / dist) * 0.45;
+          target.z -= (dz / dist) * 0.45;
+          this.moveToward(gk, target, speed, dt);
+          this.locomotion(gk, speed);
+        } else if (ball.vel.lengthSq() < 1) {
+          this.faceToward(gk, ball.pos, dt, 10);
+          gk.athlete.setClip('KeeperSaveLowCenter', 1.3, true);
+          this.gkState = 'pickup';
+          this.gkTimer = 0;
+        }
+        return;
+      }
+      case 'pickup': {
+        if (!ball) { this.gkState = 'return'; return; }
+        if (this.gkTimer > 0.4 && !ball.holderId) {
+          ball.holderId = gk.profile.id;
+          ball.inHands = true;
+          ball.inNet = false;
+        }
+        if (this.gkTimer > 0.75) this.startCarry();
+        return;
+      }
+      case 'carry': {
+        // walk out with the ball to the edge of the six-yard box, turn to the shooters
+        const out = this.tmpV.set(HALF_L - 5.5, 0, THREE.MathUtils.clamp(gk.pos.z, -5, 5));
+        const d = this.moveToward(gk, out, 2.6, dt, 7);
+        if (d > 0.15) gk.athlete.setClip('Jog', 0.8, false);
+        else {
+          gk.athlete.setClip('Idle', 1, false);
+          this.faceToward(gk, BAG, dt, 7);
+          if (Math.abs(this.angleTo(gk, BAG)) < 0.15) {
+            gk.athlete.setCarryPose?.(false);
+            gk.athlete.setClip('KeeperPunt', 1.06, true);
+            this.gkState = 'punt';
+            this.gkTimer = 0;
+          }
+        }
+        return;
+      }
+      case 'punt': {
+        if (ball && ball.holderId === gk.profile.id && this.gkTimer > 0.47) {
+          ball.holderId = null;
+          ball.inHands = false;
+          // a lofted punt back to the shooters' bag: pace chosen so that after the bounces and the roll it stops there
+          const target = this.tmpV.set(BAG.x + (Math.random() - 0.5) * 4, BALL_R, BAG.z + (Math.random() - 0.5) * 4);
+          ball.pos.y = Math.max(ball.pos.y, 0.5);
+          const dx = target.x - ball.pos.x, dz = target.z - ball.pos.z;
+          const D = Math.hypot(dx, dz);
+          const vy = 9.5;
+          let lo = 0, hi = 40;
+          for (let i = 0; i < 18; i++) {
+            const mid = (lo + hi) / 2;
+            if (restDistance(mid, vy, ball.pos.y) > D) hi = mid; else lo = mid;
+          }
+          const vh = (lo + hi) / 2;
+          ball.vel.set((dx / D) * vh, vy, (dz / D) * vh);
+          this.gkBall = null;
+        }
+        if (this.gkTimer > 0.95 && !gk.athlete.isOneShotActive) {
+          this.gkState = 'return';
+          this.gkTimer = 0;
+        }
+        return;
+      }
+      case 'return': {
+        const d = this.moveToward(gk, gk.home, 3.0, dt);
+        this.locomotion(gk, d > 0.1 ? 3.0 : 0);
+        if (d < 0.1) {
+          this.gkState = 'ready';
+          this.gkTimer = 0;
+        }
+        return;
+      }
+    }
+  }
+  private diveVz = 0;
+
+  private startCarry(): void {
+    this.keeper?.athlete.setCarryPose?.(true);
+    this.gkState = 'carry';
+    this.gkTimer = 0;
+  }
+
+  /** without a keeper the shot ball reappears by the bag after a moment */
+  private respawnShootBall(b: TrainingBall): void {
+    b.inNet = false;
+    b.vel.set(0, 0, 0);
+    b.pos.set(BAG.x - 1 + Math.random() * 2, BALL_R, BAG.z - 1.5 + Math.random());
+    b.lastPos.copy(b.pos);
+  }
+
+  // ---- pass and follow ----
+  private queueSlot(pd: PassDrill, side: 'A' | 'B', k: number): THREE.Vector3 {
+    const cone = side === 'A' ? pd.coneA : pd.coneB;
+    const dir = side === 'A' ? -1 : 1; // the queue stands behind its cone
+    return new THREE.Vector3(cone.x + dir * (0.6 + k * 1.3), 0, cone.z);
+  }
+
+  private stepPassing(pd: PassDrill, dt: number): void {
+    const ball = pd.ball;
+    // called-away players leave the queues; players back from a chat join the shorter queue
+    pd.qA = pd.qA.filter((t) => t.state === 'drill');
+    pd.qB = pd.qB.filter((t) => t.state === 'drill');
+    for (const t of this.trainees) {
+      if (t.drill !== 'pass' || t.state !== 'drill') continue;
+      if (!pd.qA.includes(t) && !pd.qB.includes(t) && !t.passRunTo) t.passRunTo = pd.qA.length <= pd.qB.length ? 'A' : 'B';
+    }
+
+    // runners (after their pass) jog round to the back of the other queue
+    for (const t of this.trainees) {
+      if (t.drill !== 'pass' || t.state !== 'drill' || !t.passRunTo || t === pd.passer) continue;
+      const q = t.passRunTo === 'A' ? pd.qA : pd.qB;
+      const slot = this.queueSlot(pd, t.passRunTo, q.length);
+      // run outside the passing lane
+      const lane = this.tmpV.set(slot.x, 0, pd.coneA.z + 2.2);
+      const target = Math.abs(t.pos.x - slot.x) > 2.5 ? lane : slot;
+      const d = this.moveToward(t, target, 4.4, dt);
+      this.locomotion(t, 4.4);
+      if (target === slot && d < 0.3) {
+        q.push(t);
+        t.passRunTo = null;
+      }
+    }
+
+    // queues: step up to the slots, face the other cone
+    const holder = this.trainees.find((t) => t.profile.id === ball.holderId) ?? null;
+    for (const [side, q] of [['A', pd.qA], ['B', pd.qB]] as const) {
+      const other = side === 'A' ? pd.coneB : pd.coneA;
+      q.forEach((t, k) => {
+        if (t === pd.passer) return;
+        const slot = this.queueSlot(pd, side, k);
+        // the front player of the receiving queue moves onto the ball's line to take it
+        if (k === 0 && !ball.holderId && ball.vel.lengthSq() > 0.5 && this.isComingTo(ball, t)) slot.z = ball.pos.z;
+        // waiting players stay on their toes: a small side-to-side shuffle in a ready stance
+        const waiting = t !== holder && !(k === 0 && !ball.holderId);
+        if (waiting) slot.z += Math.sin(this.clock * 2.2 + t.touch * 3) * 0.45;
+        const d = this.moveToward(t, slot, t === holder ? 2.0 : 2.4, dt, waiting ? 2 : 10);
+        if (waiting && d < 0.6) {
+          this.faceToward(t, other, dt, 6);
+          if (!t.athlete.isOneShotActive) t.athlete.setClip('Jockey', 1.0, false);
+          return;
+        }
+        if (d < 0.08) this.faceToward(t, other, dt, 6);
+        if (t === holder) t.touch += d > 0.08 ? 2.0 * dt : 0;
+        this.locomotion(t, d > 0.08 ? 2.2 : 0, t === holder);
+      });
+    }
+
+    if (holder) {
+      const side = pd.qA[0] === holder ? 'A' : pd.qB[0] === holder ? 'B' : null;
+      if (!side) {
+        // holder is not at the front of a queue (rejoined with it): play it to a front player
+        if (pd.kickAt < 0) holder.touch += dt;
+      }
+      const mates = side === 'A' ? pd.qB : side === 'B' ? pd.qA : pd.qA.length ? pd.qA : pd.qB;
+      const mate = mates[0];
+      if (!mate) return;
+      const atSlot = side ? holder.pos.distanceTo(this.queueSlot(pd, side, 0)) < 0.2 : true;
+      if (atSlot) pd.timer -= dt;
+      if (pd.timer <= 0 && pd.kickAt < 0 && Math.abs(this.angleTo(holder, mate.pos)) < 0.3) {
+        holder.athlete.setClip('Pass', 1.1, true);
+        pd.passer = holder;
+        pd.kickAt = 0.3;
+      }
+      if (pd.kickAt >= 0) {
+        this.faceToward(holder, mate.pos, dt, 8);
+        pd.kickAt -= dt;
+        if (pd.kickAt < 0) {
           const dir = this.tmpV2.set(mate.pos.x - ball.pos.x, 0, mate.pos.z - ball.pos.z);
           const dist = dir.length();
           dir.normalize();
-          const spd = Math.sqrt(2 * 2.65 * (dist + 1.2)) + Math.random() * 0.6;
-          ball.vel.set(dir.x * spd, 0, dir.z * spd);
+          const spd = Math.sqrt(2 * ROLL_DECEL * (dist + 1.0)) + Math.random() * 0.5;
           ball.holderId = null;
-          p.passer = null;
-          p.timer = 0.8 + Math.random() * 1.0;
+          ball.vel.set(dir.x * spd, 0, dir.z * spd);
+          // pass and follow: he runs after his pass to the back of the other queue
+          if (side) {
+            const q = side === 'A' ? pd.qA : pd.qB;
+            q.splice(q.indexOf(holder), 1);
+            holder.passRunTo = side === 'A' ? 'B' : 'A';
+          }
+          pd.passer = null;
+          pd.timer = 0.35 + Math.random() * 0.5;
         }
       }
       return;
     }
-    // loose ball: whoever it reaches (and is training) controls it
-    for (const t of [p.a, p.b]) {
-      if (!available(t)) continue;
-      if (Math.hypot(ball.pos.x - t.pos.x, ball.pos.z - t.pos.z) < 0.75) {
+    // loose ball: the front player it reaches controls it; a dead ball is collected by the nearest front player
+    const fronts = [pd.qA[0], pd.qB[0]].filter((t): t is Trainee => !!t);
+    for (const t of fronts) {
+      if (Math.hypot(ball.pos.x - t.pos.x, ball.pos.z - t.pos.z) < 0.7 && ball.pos.y < 0.6) {
         ball.holderId = t.profile.id;
         ball.vel.set(0, 0, 0);
         return;
       }
     }
-    // a ball resting between them: the nearer free player walks over to it
-    if (ball.vel.lengthSq() < 0.01) {
-      const cands = [p.a, p.b].filter(available);
-      const near = cands.sort((x, y) => x.pos.distanceTo(ball.pos) - y.pos.distanceTo(ball.pos))[0];
-      if (near) {
-        this.moveToward(near, ball.pos, 2.5, dt);
-        this.locomotion(near, 2.5);
-      }
+    if (ball.vel.lengthSq() < 0.02 && fronts.length) {
+      const near = fronts.sort((x, y) => x.pos.distanceTo(ball.pos) - y.pos.distanceTo(ball.pos))[0];
+      this.moveToward(near, ball.pos, 3.0, dt);
+      this.locomotion(near, 3.0);
     }
   }
 
@@ -480,198 +1034,67 @@ export class TrainingSession {
     return (t.pos.x - ball.pos.x) * ball.vel.x + (t.pos.z - ball.pos.z) * ball.vel.z > 0;
   }
 
-  // ---- finishing drill ----
-  private stepShooting(dt: number): void {
-    const gk = this.keeper;
-    if (gk && gk.state === 'drill') {
-      // keeper: back on his line between shots, dives on a shot
-      if (this.shotPhase !== 'flight' && this.shotPhase !== 'after') {
-        gk.diveVz = 0;
-        const d = this.moveToward(gk, gk.home, 2.0, dt);
-        if (d < 0.05) this.turnToward(gk, -Math.PI / 2, dt, 6);
-        if (!gk.athlete.isOneShotActive) gk.athlete.setClip(d > 0.1 ? 'KeeperShuffle' : 'KeeperReady', 1, false);
-      } else {
-        gk.pos.z += gk.diveVz * dt;
-        gk.diveVz *= Math.max(0, 1 - dt * 2.2);
-        gk.pos.z = Math.max(-GOAL_WIDTH / 2, Math.min(GOAL_WIDTH / 2, gk.pos.z));
-      }
-    }
-
-    // shooters waiting in the queue
-    this.shooterQueue.forEach((s, i) => {
-      if (s.state !== 'drill' || s === this.activeShooter) return;
-      const spot = this.queueSpot(i);
-      const d = this.moveToward(s, spot, 3.0, dt);
-      if (d < 0.05) this.turnToward(s, Math.atan2(SHOT_SPOT.x - s.pos.x, SHOT_SPOT.z - s.pos.z), dt, 6);
-      if (!s.athlete.isOneShotActive) this.locomotion(s, d > 0.05 ? 3.0 : 0);
-    });
-
-    switch (this.shotPhase) {
-      case 'idle': {
-        this.shotTimer -= dt;
-        if (this.shotTimer > 0) return;
-        const shooter = this.shooterQueue.find((s) => s.state === 'drill');
-        const ball = this.nextShotBall();
-        if (!shooter || !ball) {
-          this.shotTimer = 1;
-          return;
-        }
-        this.activeShooter = shooter;
-        this.shotBall = ball;
-        ball.inNet = false;
-        ball.vel.set(0, 0, 0);
-        ball.pos.copy(SHOT_SPOT);
-        this.shotPhase = 'walkup';
-        return;
-      }
-      case 'walkup': {
-        const s = this.activeShooter!;
-        if (s.state !== 'drill') return this.abortShot();
-        const runStart = this.tmpV.set(SHOT_SPOT.x - 2.4, 0, SHOT_SPOT.z - 0.7);
-        const d = this.moveToward(s, runStart, 3.2, dt);
-        this.locomotion(s, d > 0.05 ? 3.2 : 0);
-        if (d < 0.05) {
-          this.turnToward(s, Math.atan2(SHOT_SPOT.x - s.pos.x, SHOT_SPOT.z - s.pos.z), dt, 8);
-          this.shotTimer += dt;
-          if (this.shotTimer > 0.7) {
-            this.shotTimer = 0;
-            this.shotPhase = 'runup';
-            s.athlete.setClip('Jog', 1.15, false);
-          }
-        }
-        return;
-      }
-      case 'runup': {
-        const s = this.activeShooter!;
-        this.shotTimer += dt;
-        const plant = this.tmpV.set(SHOT_SPOT.x - 0.45, 0, SHOT_SPOT.z - 0.25);
-        this.moveToward(s, plant, 4.4, dt);
-        if (this.shotTimer > 0.36 && !s.athlete.isOneShotActive && s.athlete.currentClip !== 'Shoot') {
-          s.athlete.setClip('Shoot', 1.08, true);
-        }
-        if (this.shotTimer > 0.57) this.strike(s);
-        return;
-      }
-      case 'flight': {
-        const ball = this.shotBall!;
-        this.shotTimer += dt;
-        if (gk && gk.state === 'drill' && !this.keeperReacted && this.shotTimer > 0.17) {
-          this.keeperReacted = true;
-          const dz = this.shotTarget.z - gk.pos.z;
-          const isLeft = dz > 0; // keeper faces -x
-          const high = this.shotTarget.y > 0.95;
-          const clip: AnimClipName =
-            Math.abs(dz) < 0.7
-              ? this.shotTarget.y > 1.6
-                ? 'KeeperJumpHigh'
-                : this.shotTarget.y > 0.72
-                ? 'KeeperCatchChest'
-                : 'KeeperSaveLowCenter'
-              : high
-              ? isLeft
-                ? 'DiveLeft'
-                : 'DiveRight'
-              : isLeft
-              ? 'KeeperDiveLowLeft'
-              : 'KeeperDiveLowRight';
-          gk.athlete.setClip(clip, 1.08, true);
-          const reach = this.shotSaved ? dz : dz * 0.55;
-          gk.diveVz = Math.abs(dz) < 0.7 ? 0 : reach * 2.6;
-        }
-        if (this.shotSaved && ball.pos.x > HALF_L - 1.1 && !ball.inNet) {
-          // parried / caught: the ball drops in front of him
-          ball.vel.set(-2.5 - Math.random() * 2, 1.6, (Math.random() - 0.5) * 3);
-          this.shotPhase = 'after';
-          this.shotTimer = 0;
-          this.speakShort(this.keeper, this.lang === 'tr' ? ['Benim!', 'Yakaladım!', 'Hadi tekrar!'] : ['Mine!', 'Got it!', 'Again!']);
-        }
-        if (ball.inNet || this.shotTimer > 2.2) {
-          this.shotPhase = 'after';
-          this.shotTimer = 0;
-          if (ball.inNet) {
-            this.speakShort(this.activeShooter, this.lang === 'tr' ? ['Gooool!', 'İşte bu!', 'Köşeye!'] : ['Goal!', 'Top bin!', 'Yes!']);
-          }
-        }
-        return;
-      }
-      case 'after': {
-        this.shotTimer += dt;
-        if (this.shotTimer > 1.6) {
-          // shooter goes to the back of the queue
-          const s = this.activeShooter;
-          if (s) {
-            this.shooterQueue = this.shooterQueue.filter((x) => x !== s);
-            this.shooterQueue.push(s);
-          }
-          this.activeShooter = null;
-          this.shotPhase = 'idle';
-          this.shotTimer = 1.2 + Math.random() * 1.2;
-        }
-        return;
-      }
-    }
+  // ---- dribbling slalom ----
+  private slalomAt(s: number): { pos: THREE.Vector3; yaw: number; weave: boolean } {
+    const L = SLALOM.length;
+    const u = ((s % L) + L) % L;
+    let i = 0;
+    while (i < SLALOM.pts.length - 1 && SLALOM.cum[i + 1] < u) i++;
+    const a = SLALOM.pts[i];
+    const b = SLALOM.pts[(i + 1) % SLALOM.pts.length];
+    const seg = Math.max(1e-6, SLALOM.cum[i + 1] - SLALOM.cum[i]);
+    const f = (u - SLALOM.cum[i]) / seg;
+    return {
+      pos: new THREE.Vector3(a.x + (b.x - a.x) * f, 0, a.z + (b.z - a.z) * f),
+      yaw: Math.atan2(b.x - a.x, b.z - a.z),
+      weave: SLALOM.weave[i],
+    };
   }
 
-  private abortShot(): void {
-    this.activeShooter = null;
-    this.shotPhase = 'idle';
-    this.shotTimer = 1.0;
-  }
-
-  private nextShotBall(): TrainingBall | null {
-    const bag = this.balls.filter((b) => b.pair < 0);
-    let b = bag.find((x) => !x.inNet && x !== this.shotBall && x.pos.x < SHOT_SPOT.x);
-    if (!b) {
-      // bag empty: the balls in the net go back to the bag
-      bag.forEach((x, i) => {
-        x.inNet = false;
-        x.vel.set(0, 0, 0);
-        x.pos.set(SHOT_SPOT.x - 3 + (i % 3) * 0.32, BALL_R, -3.2 - Math.floor(i / 3) * 0.32);
-      });
-      b = bag[0];
+  private stepSlalom(t: Trainee, dt: number): void {
+    const ball = t.ownBall;
+    const at = this.slalomAt(t.loopS);
+    if (t.rejoining || (ball && ball.holderId !== t.profile.id)) {
+      // back from a chat: run to his ball / his place on the loop first
+      const target = ball && !ball.holderId ? ball.pos : at.pos;
+      const d = this.moveToward(t, target, 4.4, dt);
+      this.locomotion(t, 4.4);
+      if (d < 0.45) {
+        t.rejoining = false;
+        if (ball) {
+          ball.holderId = t.profile.id;
+          ball.vel.set(0, 0, 0);
+        }
+      }
+      return;
     }
-    return b ?? null;
-  }
-
-  private strike(s: Trainee): void {
-    const ball = this.shotBall!;
-    const power = s.profile.attributes.shotPower ?? 75;
-    const finishing = s.profile.attributes.finishing ?? 75;
-    const z = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 2.4);
-    const y = 0.25 + Math.random() * (GOAL_HEIGHT - 0.6);
-    this.shotTarget.set(HALF_L + 0.4, y, z);
-    const spd = 19 + (power / 100) * 7;
-    const dir = this.tmpV.set(this.shotTarget.x - ball.pos.x, 0, this.shotTarget.z - ball.pos.z);
-    const flatDist = dir.length();
-    dir.normalize();
-    const t = flatDist / spd;
-    const vy = (y - BALL_R + 0.5 * 9.81 * t * t) / t;
-    ball.vel.set(dir.x * spd, vy, dir.z * spd);
-    // corners beat the keeper more often; good finishers more still
-    const cornerness = Math.min(1, Math.abs(z) / (GOAL_WIDTH / 2));
-    this.shotSaved = Math.random() > 0.35 + cornerness * 0.3 + (finishing - 75) * 0.006;
-    this.keeperReacted = false;
-    this.shotPhase = 'flight';
-    this.shotTimer = 0;
+    const speed = at.weave ? 2.9 : 4.5;
+    t.loopS += speed * dt;
+    t.touch += speed * dt * (at.weave ? 1.6 : 1);
+    const next = this.slalomAt(t.loopS);
+    t.pos.copy(next.pos);
+    this.turnToward(t, next.yaw, dt, at.weave ? 9 : 7);
+    this.locomotion(t, speed, true);
   }
 
   // ---- ball physics (simple: gravity, grass, rolling; the goal net catches shots) ----
   private stepBall(b: TrainingBall, dt: number): void {
-    if (b.holderId) {
-      b.mesh.position.copy(b.pos);
-      return;
-    }
     const sub = 3;
     const h = dt / sub;
     for (let i = 0; i < sub; i++) {
-      b.vel.y -= 9.81 * h;
+      b.vel.y -= GRAVITY * h;
       b.pos.addScaledVector(b.vel, h);
       if (b.pos.y <= BALL_R) {
         b.pos.y = BALL_R;
-        b.vel.y = b.vel.y < -0.6 ? -b.vel.y * 0.55 : 0;
+        if (b.vel.y < -0.6) {
+          // a bounce: grass takes some of the pace too
+          b.vel.y = -b.vel.y * BOUNCE;
+          b.vel.x *= BOUNCE_GRIP;
+          b.vel.z *= BOUNCE_GRIP;
+        } else b.vel.y = 0;
         const hs = Math.hypot(b.vel.x, b.vel.z);
         if (hs > 0.01) {
-          const k = Math.max(0, hs - 2.65 * h) / hs;
+          const k = Math.max(0, hs - ROLL_DECEL * h) / hs;
           b.vel.x *= k;
           b.vel.z *= k;
         } else {
@@ -683,15 +1106,13 @@ export class TrainingSession {
         b.inNet = true;
       }
       if (b.inNet) this.netConstrain(b);
-      else if (b.pos.x > HALF_L + 1.5) {
-        // wide shot: stop behind the line
-        b.vel.multiplyScalar(0.2);
-        b.pos.x = HALF_L + 1.5;
+      else if (b.pos.x > HALF_L + 1.2) {
+        // wide: it stops on the grass just behind the goal line, beside the goal
+        b.vel.x = -Math.abs(b.vel.x) * 0.15;
+        b.vel.z *= 0.3;
+        b.pos.x = HALF_L + 1.2;
       }
     }
-    b.mesh.position.copy(b.pos);
-    const roll = Math.hypot(b.vel.x, b.vel.z);
-    if (roll > 0.05) b.mesh.rotateOnWorldAxis(this.tmpV2.set(b.vel.z, 0, -b.vel.x).normalize(), (roll / BALL_R) * dt);
   }
 
   private netConstrain(b: TrainingBall): void {
@@ -742,6 +1163,7 @@ export class TrainingSession {
       if (d < 0.05) {
         t.state = 'talking';
         t.athlete.setClip('Idle', 1, false);
+        t.athlete.setTalkGestures?.(true);
         this.callbacks.onRosterChanged();
         if (this.pendingQuestion) {
           const q = this.pendingQuestion;
@@ -757,15 +1179,29 @@ export class TrainingSession {
       this.turnToward(t, Math.atan2(cam.x - t.pos.x, cam.z - t.pos.z), dt, 4);
       if (!t.athlete.isOneShotActive) t.athlete.setClip('Idle', 0.85, false);
     } else if (t.state === 'leaving') {
-      const back = t.drill === 'jog' ? this.jogPoint(this.clock * (3.1 / 48) + t.lapOffset).pos : t.home;
+      const back = this.drillSpot(t);
       const d = this.moveToward(t, back, 4.8, dt);
       this.locomotion(t, d > 0.05 ? 4.8 : 0);
-      if (d < 0.6) {
+      if (d < 0.8) {
         t.state = 'drill';
         t.athlete.setFaceExpression?.(0, 0);
+        if (t.drill === 'slalom') t.rejoining = true;
+        if (t.drill === 'shoot') { t.sState = 'toBall'; t.sTimer = 0; }
+        if (t.drill === 'keeper') {
+          this.gkState = this.gkBall && this.gkBall.holderId !== t.profile.id ? 'fetch' : 'return';
+          this.gkTimer = 0;
+        }
         this.callbacks.onRosterChanged();
       }
     }
+  }
+
+  /** where a player goes back to after a chat */
+  private drillSpot(t: Trainee): THREE.Vector3 {
+    if (t.drill === 'keeper') return t.home;
+    if (t.drill === 'shoot') return BAG;
+    if (t.drill === 'slalom') return t.ownBall && !t.ownBall.holderId ? t.ownBall.pos : this.slalomAt(t.loopS).pos;
+    return this.passDrill ? (this.passDrill.qA.length <= this.passDrill.qB.length ? this.passDrill.coneA : this.passDrill.coneB) : BAG;
   }
 
   /** Calls the player over (button in the panel or by voice). */
@@ -774,6 +1210,8 @@ export class TrainingSession {
     if (!t) return;
     if (this.talker && this.talker !== t) this.dismiss(false);
     this.talker = t;
+    this.leaveAt = -1;
+    this.resetAsk();
     this.ai = new OpenDomainAiEngine(); // fresh conversation memory per player
     this.pendingQuestion = question;
     if (t.state === 'talking') {
@@ -781,10 +1219,13 @@ export class TrainingSession {
       return;
     }
     t.state = 'coming';
-    // a passer with the ball plays it to his partner before he walks over
-    const pair = t.pairIndex >= 0 ? this.pairs[t.pairIndex] : null;
-    if (pair && pair.ball.holderId === t.profile.id) pair.ball.holderId = null;
-    if (this.activeShooter === t) this.abortShot();
+    // whatever he is doing, he leaves the ball where it is and walks over
+    this.releaseBalls(t);
+    t.passRunTo = null;
+    if (this.passDrill?.passer === t) {
+      this.passDrill.passer = null;
+      this.passDrill.kickAt = -1;
+    }
     this.say(t, this.pick(this.lang === 'tr' ? ['Geliyorum hocam!', 'Hemen geliyorum!'] : ['Coming, coach!', 'On my way!']), 0.3);
     this.callbacks.onRosterChanged();
     this.callbacks.onStatus(this.lang === 'tr' ? `${t.profile.fullName} geliyor…` : `${t.profile.fullName} is coming over…`);
@@ -797,8 +1238,11 @@ export class TrainingSession {
     if (withReply) {
       this.say(t, this.pick(this.lang === 'tr' ? ['Tamam hocam, antrenmana dönüyorum!', 'Emredersiniz hocam!', 'Hemen devam ediyorum!'] : ['Okay coach, back to work!', 'Sure thing, boss!', 'Back to training!']), 0.5);
     }
+    t.athlete.setTalkGestures?.(false);
     t.state = 'leaving';
     this.talker = null;
+    this.leaveAt = -1;
+    this.resetAsk();
     this.pendingQuestion = null;
     this.callbacks.onRosterChanged();
     this.callbacks.onStatus(this.hintText());
@@ -813,27 +1257,31 @@ export class TrainingSession {
     if (!this.active) return false;
     const norm = normalize(raw);
     if (norm.length < 2) return true;
-    this.spokenLang = detectLang(raw, this.getSettings().language === 'tr' ? 'tr' : 'en');
-    const named = this.findNamed(norm);
+    const talker = this.talker;
+    const calling = CALL_WORD_RX.test(norm);
+    // a name by sound; while someone is talking it has to be clearer (or come with "come here")
+    const m = matchName(raw, this.nameCandidates(), talker ? (calling ? 0.8 : 0.88) : 0.76);
+    let named = m ? this.trainees.find((t) => t.profile.id === m.id) ?? null : null;
+    if (!named && calling && KEEPER_RX.test(norm) && norm.split(' ').length <= 5) named = this.keeper;
 
-    if (named && named !== this.talker) {
-      const rest = norm
-        .replace(new RegExp(`\\b(${this.nameTokens(named.profile).join('|')})\\b`, 'g'), ' ')
-        .replace(CALL_WORDS_RX, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      this.callPlayer(named.profile.id, rest.split(' ').length >= 3 ? raw : null);
+    if (named && named !== talker) {
+      const rest = (m ? withoutName(m) : norm).replace(CALL_WORDS_RX, ' ').replace(KEEPER_RX, ' ').replace(/\s+/g, ' ').trim();
+      this.callPlayer(named.profile.id, rest.split(' ').filter((w) => w.length > 1).length >= 3 ? raw : null);
       return true;
     }
-    if (!this.talker) {
-      this.callbacks.onStatus(this.hintText());
+    if (!talker) {
+      // no name heard clearly: for a call ("… come here", or just a word or two) the AI compares the words with the
+      // squad list (other talk the open microphone picks up is left alone)
+      const n = norm.split(' ').length;
+      if ((calling && n <= 8) || n <= 3) void this.resolveNameWithAi(raw);
+      else this.callbacks.onStatus(this.hintText());
       return true;
     }
-    if (DISMISS_RX.test(norm) && norm.split(' ').length <= 6) {
+    if (QUICK_DISMISS_RX.test(norm)) {
       this.dismiss(true);
       return true;
     }
-    if (this.talker.state === 'coming') {
+    if (talker.state === 'coming') {
       this.pendingQuestion = raw;
       return true;
     }
@@ -841,57 +1289,217 @@ export class TrainingSession {
     return true;
   }
 
-  private nameTokens(p: PlayerProfile): string[] {
-    const toks = [normalize(p.lastName), normalize(p.firstName)]
-      .flatMap((s) => [s, ...s.split(' ')])
-      .filter((s) => s.length >= 3);
-    return [...new Set(toks)];
+  private nameCandidates(): NameCandidate[] {
+    return this.trainees.map((t) => ({
+      id: t.profile.id,
+      names: [t.profile.lastName, t.profile.firstName, t.profile.fullName],
+      shirtNumber: t.profile.appearance.shirtNumber,
+    }));
   }
 
-  private findNamed(norm: string): Trainee | null {
-    const num = norm.match(/(?:numara|number|no)\s*(\d{1,2})\b/) || norm.match(/\b(\d{1,2})\s*numara\b/);
-    if (num) {
-      const byNum = this.trainees.find((t) => t.profile.appearance.shirtNumber === Number(num[1]));
-      if (byNum) return byNum;
+  /** Asks the AI which player a misheard name means, then calls him. */
+  private async resolveNameWithAi(raw: string): Promise<void> {
+    if (this.nameAsking) return;
+    this.nameAsking = true;
+    try {
+      await this.resolveNameWithAiNow(raw);
+    } finally {
+      this.nameAsking = false;
     }
-    let best: Trainee | null = null;
-    let bestLen = 0;
-    for (const t of this.trainees) {
-      for (const tok of this.nameTokens(t.profile)) {
-        if (tok.length > bestLen && new RegExp(`\\b${tok}\\b`).test(norm)) {
-          best = t;
-          bestLen = tok.length;
+  }
+
+  private async resolveNameWithAiNow(raw: string): Promise<void> {
+    const tr = this.lang === 'tr';
+    this.callbacks.onStatus(tr ? `“${raw}” … kim çağrıldı?` : `“${raw}” … who was called?`);
+    const roster = this.trainees
+      .map((t, i) => `${i + 1}: ${t.profile.fullName} (#${t.profile.appearance.shirtNumber}, ${t.profile.primaryPosition}, ${t.profile.nationality})`)
+      .join('; ');
+    const system =
+      'A football coach talks to his players at training. Speech recognition wrote down his words, so player names ' +
+      '(from many languages) may be spelled the way they sound, split into several words, or misheard. ' +
+      `Players: ${roster}. ` +
+      'If the coach calls or addresses one of these players (by name, nickname, shirt number, or as the goalkeeper), ' +
+      'answer with that player\'s number from the list. Answer ONLY with JSON: {"player": <number>} or {"player": 0} when no player is meant.';
+    const out = await withTimeout(this.nameAi.askRaw(system, raw, this.getSettings(), false), 15000);
+    if (!this.active || this.talker) return;
+    const n = Number(parseJsonObject(out)?.player);
+    const t = Number.isInteger(n) && n >= 1 ? this.trainees[n - 1] : undefined;
+    if (!t) {
+      this.callbacks.onStatus(this.hintText());
+      return;
+    }
+    this.callPlayer(t.profile.id, raw.split(/\s+/).length >= 5 ? raw : null);
+  }
+
+  /** drills this player may be sent to (the keeper stays in goal; the passing drill needs two players) */
+  private allowedDrills(t: Trainee): DrillWord[] {
+    if (t.drill === 'keeper') return [];
+    const passers = this.trainees.filter((x) => x.drill === 'pass').length;
+    if (t.drill === 'pass' && passers <= 2) return [];
+    const out: DrillWord[] = ['finishing', 'dribbling'];
+    if (this.passDrill) out.push('passing');
+    return out;
+  }
+
+  /** Moves a player (who is with the coach) to another drill; he goes there when he leaves. */
+  private assignDrill(t: Trainee, drill: Drill): void {
+    if (t.drill === drill || t.drill === 'keeper' || drill === 'keeper') return;
+    if (drill === 'pass' && !this.passDrill) return;
+    if (t.drill === 'slalom') t.ownBall = null; // his ball stays on the slalom lane for the next dribbler
+    t.passRunTo = null;
+    t.sBall = null;
+    t.drill = drill;
+    if (drill === 'shoot') {
+      t.sState = 'toBall';
+      t.sTimer = 0;
+      t.loopS = Math.random() * 6;
+    } else if (drill === 'slalom') {
+      let ball = this.balls.find((b) => b.kind === 'slalom' && !b.holderId && !this.trainees.some((x) => x.ownBall === b));
+      let s: number;
+      if (ball) {
+        // join the loop where the spare ball lies
+        let bi = 0, bd = Infinity;
+        SLALOM.pts.forEach((p, i) => {
+          const d = p.distanceToSquared(ball!.pos);
+          if (d < bd) { bd = d; bi = i; }
+        });
+        s = SLALOM.cum[bi];
+      } else {
+        // a free stretch of the loop, away from the other dribblers
+        const others = this.trainees.filter((x) => x.drill === 'slalom' && x !== t).map((x) => x.loopS % SLALOM.length);
+        s = 0;
+        let bestGap = -1;
+        for (let k = 0; k < 24; k++) {
+          const c = (k / 24) * SLALOM.length;
+          const gap = Math.min(...others.map((o) => Math.min(Math.abs(o - c), SLALOM.length - Math.abs(o - c))), SLALOM.length);
+          if (gap > bestGap) { bestGap = gap; s = c; }
         }
+        ball = this.makeBall('slalom');
+        ball.pos.copy(this.slalomAt(s).pos).setY(BALL_R);
+        ball.lastPos.copy(ball.pos);
       }
+      t.loopS = s;
+      t.ownBall = ball;
     }
-    if (!best && /\b(kaleci|keeper|goalkeeper)\b/.test(norm)) best = this.keeper;
-    return best;
+    this.callbacks.onRosterChanged();
   }
 
+  private resetAsk(): void {
+    this.askSeq++;
+    this.aiBusy = false;
+    this.queuedAsk = null;
+  }
+
+  /**
+   * Sends the coach's words to the talking player's AI. While an answer is on its way a newer remark waits and is
+   * answered next; a request can never hold the conversation for more than ~25 s.
+   */
   private async askTalker(text: string): Promise<void> {
     const t = this.talker;
-    if (!t || this.aiBusy) return;
-    this.aiBusy = true;
-    const lang = detectLang(text, this.lang);
-    t.athlete.showSpeechBubble('…', 1.2);
-    t.athlete.setFaceExpression?.(0.1, 0.45); // thinking
-    const mates = this.trainees.filter((x) => x !== t).map((x) => `${x.profile.fullName} (${x.profile.primaryPosition})`).join(', ');
-    const context =
-      `No match now: training session at DERIN FIELD with ${this.teamName}. Your coach (the user) called you over and talks to you face to face; ` +
-      `answer him personally as yourself. You were doing ${t.drill === 'shoot' ? 'finishing practice' : t.drill === 'pass' ? 'passing drills' : t.drill === 'keeper' ? 'goalkeeper shot-stopping' : 'a jogging warm-up'}. ` +
-      `Teammates at training: ${mates}`;
-    let reply: string | null = null;
-    try {
-      reply = await this.ai.askGeneralAi(text, lang, this.getSettings(), context, t.profile);
-    } catch {
-      reply = null;
+    if (!t) return;
+    if (this.aiBusy && this.clock - this.aiBusySince < 30) {
+      this.queuedAsk = text;
+      return;
     }
-    this.aiBusy = false;
-    if (this.talker !== t) return;
+    const seq = ++this.askSeq;
+    this.aiBusy = true;
+    this.aiBusySince = this.clock;
+    try {
+      await this.answerTalker(t, text, seq);
+    } finally {
+      if (seq === this.askSeq) {
+        this.aiBusy = false;
+        const q = this.queuedAsk;
+        this.queuedAsk = null;
+        if (q && this.talker === t) void this.askTalker(q);
+      }
+    }
+  }
+
+  private async answerTalker(t: Trainee, text: string, seq: number): Promise<void> {
+    this.leaveAt = -1;
+    const lang = this.lang;
+    t.athlete.showSpeechBubble('…', 1.2);
+    const p = t.profile;
+    const mates = this.trainees.filter((x) => x !== t).map((x) => `${x.profile.fullName} (${x.profile.primaryPosition})`).join(', ');
+    const drillText =
+      t.drill === 'shoot' ? 'finishing practice against the keeper' : t.drill === 'pass' ? 'the pass-and-follow drill' : t.drill === 'keeper' ? 'goalkeeper shot-stopping' : 'the dribbling slalom through cones';
+    const allowed = this.allowedDrills(t);
+    const langName = lang === 'tr' ? 'Turkish (Türkçe)' : 'English';
+    const system = [
+      `You are ${p.fullName}, a ${p.age}-year-old ${p.nationality} footballer (${p.primaryPosition}, personality: ${p.personality}).`,
+      `It is a training session at DERIN FIELD with ${this.teamName}. Your coach called you over from ${drillText} and talks to you face to face;`,
+      `his words come from speech recognition, so expect small mistakes. Teammates at training: ${mates}.`,
+      `First decide whether his words are an instruction for you, then answer him in character.`,
+      `Reply with ONLY one JSON object and nothing else: {"action": "none" | "go_back" | "drill", "drill": ${allowed.length ? allowed.map((d) => `"${d}"`).join(' | ') + ' | null' : 'null'}, "reply": "..."}.`,
+      `"go_back": he sends you back to training, tells you to carry on or get back to work, or ends the chat.`,
+      allowed.length
+        ? `"drill": he tells you to do a particular exercise; pick the closest drill: "finishing" = shooting, finishing, working with or testing the goalkeeper; ` +
+          `"dribbling" = dribbling, the cones, slalom, ball control, running with the ball` +
+          (allowed.includes('passing') ? `; "passing" = passing, pass and move, one-twos.` : '.')
+        : `You stay in your current drill: never use "drill" (if he asks, explain why you stay).`,
+      `"none": anything else (a question, a remark, small talk): answer it directly, with real facts and wit.`,
+      `"reply": what you say back, in ${langName}, 6 to 18 words, plain spoken words, no emojis; for an instruction, acknowledge it naturally.`,
+      `If his words are unintelligible or clearly not meant for you, reply exactly {"action": "none", "drill": null, "reply": "[SKIP]"}.`,
+    ].join(' ');
+    const raw = await withTimeout(this.ai.askRaw(system, text, this.getSettings(), true), 25000);
+    if (seq !== this.askSeq || this.talker !== t) return;
+    // let him finish the line he is saying (greeting, previous answer) before the next one
+    for (let i = 0; i < 40 && this.voice.speakingTts; i++) await new Promise((r) => window.setTimeout(r, 250));
+    if (seq !== this.askSeq || this.talker !== t) return;
+    const cmd = parseJsonObject(raw);
+    let reply: string | null = null;
+    let action = 'none';
+    let drill: DrillWord | null = null;
+    if (cmd) {
+      action = String(cmd.action ?? 'none');
+      drill = typeof cmd.drill === 'string' && cmd.drill in DRILL_OF ? (cmd.drill as DrillWord) : null;
+      const r = typeof cmd.reply === 'string' ? cmd.reply : '';
+      if (r.includes('[SKIP]')) return; // not meant for him (the "…" bubble fades by itself)
+      reply = cleanAndCapWords(r, 20) || null;
+    } else if (raw && !raw.includes('{') && !raw.includes('[SKIP]')) {
+      reply = cleanAndCapWords(raw, 20) || null; // a model that answered in plain words
+    } else if (!raw) {
+      // no AI available: instructions still work
+      const li = localIntent(normalize(text));
+      action = li.action;
+      drill = li.drill && allowed.includes(li.drill) ? li.drill : null;
+      if (action === 'go_back') reply = this.pick(lang === 'tr' ? ['Tamam hocam, antrenmana dönüyorum!', 'Emredersiniz hocam!'] : ['Okay coach, back to work!', 'Sure thing, boss!']);
+      else if (action === 'drill' && drill) {
+        const what = lang === 'tr'
+          ? { finishing: 'bitiricilik çalışmasına', passing: 'pas çalışmasına', dribbling: 'top sürme çalışmasına' }[drill]
+          : { finishing: 'finishing with the keeper', passing: 'the passing drill', dribbling: 'the dribbling slalom' }[drill];
+        reply = lang === 'tr' ? `Tamam hocam, hemen ${what} geçiyorum!` : `Got it, coach, I'm on ${what} now!`;
+      }
+    }
+    if (!reply && !raw) {
+      // no AI answered (offline, or the free tier allows one reply every ~45 s)
+      reply = lang === 'tr' ? 'Hocam bir saniye, kafam karıştı. Birazdan tekrar sorar mısın?' : "Give me a second, coach. Ask me again in a moment?";
+      this.say(t, reply, 0.2, lang);
+      this.callbacks.onStatus(
+        lang === 'tr'
+          ? 'Yapay zekâ şu an yanıt vermiyor (ücretsiz sınır: ~45 sn’de bir yanıt). Ses ayarlarına bir API anahtarı (Gemini / Groq) eklersen sınır kalkar.'
+          : 'The AI is not answering right now (free limit: about one reply per 45 s). Add an API key (Gemini / Groq) in the voice settings to lift it.'
+      );
+      return;
+    }
     if (!reply) {
       reply = lang === 'tr' ? 'Kusura bakma hocam, tam anlayamadım. Bir daha söyler misin?' : "Sorry coach, I didn't catch that. Say it again?";
+    } else {
+      this.ai.remember(text, reply);
     }
     this.say(t, reply, 0.35, lang);
+    this.applyIntent(t, action, drill, allowed);
+  }
+
+  /** an instruction in the coach's words: another drill and/or back to training once the answer is said */
+  private applyIntent(t: Trainee, action: string, drill: DrillWord | null, allowed: DrillWord[]): void {
+    if (action === 'drill' && drill && allowed.includes(drill)) {
+      this.assignDrill(t, DRILL_OF[drill]);
+      this.leaveAt = this.clock + 1.2;
+    } else if (action === 'go_back') {
+      this.leaveAt = this.clock + 1.2;
+    }
   }
 
   private say(t: Trainee | null, text: string, smile: number, lang: VoiceLanguage = this.lang): void {
@@ -900,8 +1508,10 @@ export class TrainingSession {
     const dur = Math.max(1.6, Math.min(9, words * 0.4 + 0.6));
     t.athlete.showSpeechBubble(text, dur);
     t.athlete.setFaceExpression?.(smile, 0.2);
-    this.browPulse = 0.6;
-    void this.voice.speakPlayerVoice(t.profile, text, lang, `#${t.profile.appearance.shirtNumber} ${t.profile.lastName}`);
+    const ll = lang === 'tr' ? 'tr' : 'en';
+    void this.voice.speakPlayerVoice(t.profile, text, lang, `#${t.profile.appearance.shirtNumber} ${t.profile.lastName}`, (spoken, rate) =>
+      t.athlete.speak?.(spoken, ll, rate) ?? null
+    );
     if (t === this.talker) this.callbacks.onStatus(`💬 ${t.profile.fullName}: “${text}”`);
   }
 
@@ -916,18 +1526,17 @@ export class TrainingSession {
 
   private hintText(): string {
     return this.lang === 'tr'
-      ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Konuştuktan sonra “dön” de.'
-      : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Say “go back” when you are done.';
+      ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Ona soru sor ya da görev ver (ör. “kaleciyle çalış”); bitince “dön” de.'
+      : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Ask him anything or give him a task (e.g. “work with the goalkeeper”); say “go back” when done.';
   }
 
-  private updateFace(dt: number): void {
+  /** the talker's face: friendly while listening, thoughtful while the AI answers, lively while he speaks */
+  private updateFace(): void {
     const t = this.talker;
     if (!t || t.state !== 'talking') return;
-    // small brow lifts while he talks, a friendly look while listening
-    this.browPulse = Math.max(0, this.browPulse - dt);
-    const speaking = this.browPulse > 0 || this.aiBusy;
-    const brow = this.aiBusy ? 0.45 : speaking ? 0.25 + 0.25 * Math.max(0, Math.sin(this.clock * 5.3)) : 0.08;
-    t.athlete.setFaceExpression?.(this.aiBusy ? 0.1 : 0.3, brow);
+    if (this.aiBusy) t.athlete.setFaceExpression?.(0.05, 0.45);
+    else if (t.athlete.isSpeaking) t.athlete.setFaceExpression?.(0.35, 0.12);
+    else t.athlete.setFaceExpression?.(0.3, 0.06);
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -940,21 +1549,29 @@ export class TrainingSession {
     const wantLook = this.tmpV2;
     let fov = 40;
     if (t && t.state === 'talking' && t.athlete.headBone) {
-      // close-up: head and shoulders, the player looking into the lens
+      // close-up: head, shoulders and hands, the player looking into the lens
       const head = t.athlete.headBone.getWorldPosition(new THREE.Vector3());
-      wantLook.set(t.pos.x, head.y + 0.02, t.pos.z);
-      wantPos.set(TALK_SPOT.x, head.y + 0.04, TALK_SPOT.z - 1.45);
-      fov = 30;
+      wantLook.set(t.pos.x, head.y - 0.12, t.pos.z);
+      wantPos.set(TALK_SPOT.x, head.y + 0.02, TALK_SPOT.z - 1.85);
+      fov = 34;
     } else if (t && t.state === 'coming') {
       // he walks toward us
       wantPos.set(TALK_SPOT.x - 0.6, 1.65, TALK_SPOT.z - 3.2);
       wantLook.set(t.pos.x, 1.3, t.pos.z);
       fov = 42;
     } else {
-      // slow drift over the training area
-      const a = -Math.PI / 2 + Math.sin(this.clock * 0.05) * 0.55;
-      wantPos.set(26 + Math.cos(a) * 34, 15 + Math.sin(this.clock * 0.07) * 2, -6 + Math.sin(a) * 34);
-      wantLook.set(28, 0, -9);
+      // the camera visits the drills in turn (finishing, passing, slalom, the whole session), drifting slowly
+      const shots: Array<[number, number, number, number, number, number]> = [
+        [33, 8.5, -19, 43, 0.5, 1],
+        [22, 7, -31, 24, 0.5, -15],
+        [7, 7, -16, 10, 0.5, -3],
+        [26, 15, -38, 27, 0, -3],
+      ];
+      const i = Math.floor(this.clock / 9) % shots.length;
+      const [px, py, pz, lx, ly, lz] = shots[i];
+      const drift = Math.sin(this.clock * 0.25) * 2.5;
+      wantPos.set(px + drift, py, pz);
+      wantLook.set(lx, ly, lz);
     }
     const k = Math.min(1, dt * (t && t.state === 'talking' ? 2.2 : 1.4));
     this.camPos.lerp(wantPos, k);
