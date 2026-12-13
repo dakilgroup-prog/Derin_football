@@ -1291,15 +1291,21 @@ export class MatchEngine {
     const futureSpotZ = aerialIntercept ? aerialIntercept.z : this.ball.position.z + this.ball.velocity.z * futureLookT;
     const distToFutureSpot = Math.hypot(ent.position.x - futureSpotX, ent.position.z - futureSpotZ);
 
+    // A teammate has the ball at his feet: nobody else chases it. (A dribbled ball moves with its carrier, so
+    // to everyone ahead of him it used to look like "the ball is coming at me" and the whole team ran at him.)
+    const mateCarrier = keeperLocked ? null : this.findTeammateCarrier(ent);
+    const supportingCarrier = !!mateCarrier && !ent.activeOverride;
+
     let ballHeadingTowardMe = false;
-    if (!keeperLocked && ballHorizSpd > 2.5 && distToBall > 0.6 && distToBall < 28) {
+    if (!mateCarrier && !keeperLocked && ballHorizSpd > 2.5 && distToBall > 0.6 && distToBall < 28) {
       const toMeX = ent.position.x - this.ball.position.x;
       const toMeZ = ent.position.z - this.ball.position.z;
       const dot = (toMeX * this.ball.velocity.x + toMeZ * this.ball.velocity.z) / (distToBall * ballHorizSpd);
       ballHeadingTowardMe = dot > 0.70 && distToFutureSpot < 14.5;
     }
 
-    const isClosestOnTeam = !keeperLocked && this.isClosestOutfieldToBall(ent, { x: futureSpotX, z: futureSpotZ });
+    const isClosestOnTeam =
+      !keeperLocked && !mateCarrier && this.isClosestOutfieldToBall(ent, { x: futureSpotX, z: futureSpotZ });
 
     let nearestOppToSpot = 99;
     for (const other of this.entities) {
@@ -1405,6 +1411,12 @@ export class MatchEngine {
           tx = opp.position.x - attackDir * 1.2;
           tz = opp.position.z;
         }
+      } else if (mateCarrier) {
+        // Get open for a pass: forwards attack the space toward goal (onside), midfielders offer an angle,
+        // defenders hold the shape behind the ball.
+        const spot = this.computeSupportSpot(ent, mateCarrier, attackDir, tx, tz);
+        tx = spot.x;
+        tz = spot.z;
       } else if (isClosestOnTeam || ballHeadingTowardMe) {
         // Primary ball winner or target receiver runs directly to meet/win the ball!
         tx = futureSpotX;
@@ -1433,7 +1445,7 @@ export class MatchEngine {
         tz = tz * 0.65 + this.ball.position.z * 0.35;
       }
 
-      if (!isClosestOnTeam && !ballHeadingTowardMe && !ov) {
+      if (!isClosestOnTeam && !ballHeadingTowardMe && !ov && !mateCarrier) {
         tx += ent.wanderOffset.x;
         tz += ent.wanderOffset.z;
       }
@@ -1495,6 +1507,9 @@ export class MatchEngine {
 
     let speedLimit: number;
     let stopRadius: number;
+    const runAheadM = (ent.targetPos.x - ent.position.x) * attackDir;
+    const supportSprint =
+      supportingCarrier && ent.slot.group !== 'DEF' && runAheadM > 6 && dist > 8 && !conserve && ent.stamina > 25;
     if (shouldRunForBall) {
       const sprintTrigger =
         hasOpenSpaceChance ||
@@ -1504,6 +1519,10 @@ export class MatchEngine {
         emergencyGoalCover;
       speedLimit = sprintTrigger && !conserve && ent.stamina > 10 ? maxSp : maxJog;
       stopRadius = 0.05;
+    } else if (supportingCarrier) {
+      // Moving into space for a pass: forward runs are real runs, small adjustments are a jog or walk
+      speedLimit = supportSprint ? maxSp * 0.92 : dist > 2.5 ? maxJog : walkCap * 1.3;
+      stopRadius = 0.7;
     } else if (distToBall > 22.0) {
       // Far from ball: mostly stand & watch where the ball is heading, or walk calmly into shape!
       speedLimit = dist > 10.5 ? 2.15 : walkCap;
@@ -1555,10 +1574,14 @@ export class MatchEngine {
       const desiredSpeed = shouldRunForBall
         ? Math.min(speedLimit, Math.max(2.0, dist * 2.6))
         : Math.min(speedLimit, Math.max(0.95, dist * 0.85));
-      const accel = shouldRunForBall ? 7.5 + (attrs.acceleration / 100) * 6.5 : 4.2;
+      const accel = shouldRunForBall
+        ? 7.5 + (attrs.acceleration / 100) * 6.5
+        : supportingCarrier
+        ? 5.0 + (attrs.acceleration / 100) * 3.0
+        : 4.2;
       ent.velocity.x += (toTarget.x * desiredSpeed - ent.velocity.x) * Math.min(1, accel * dt);
       ent.velocity.z += (toTarget.z * desiredSpeed - ent.velocity.z) * Math.min(1, accel * dt);
-      if (urgentSprint && !conserve) {
+      if ((urgentSprint || supportSprint) && !conserve) {
         ent.stamina = Math.max(5, ent.stamina - dt * (1.7 - (attrs.stamina / 100) * 0.85));
       }
     } else {
@@ -2834,11 +2857,14 @@ export class MatchEngine {
           ? 14
           : 0;
 
+      // a teammate who got open (clear lane, see computeSupportSpot) is the one to find
+      const laneBonus = this.isPassLaneOpen(passer, mate) ? 3.5 : -5;
       const score =
         align * 12 +
         (preferForwardRunner ? forwardGain * 0.85 : forwardGain * 0.35) +
         oppSpace * 1.1 -
         dist * 0.22 +
+        laneBonus +
         voiceBonus;
 
       if (score > bestScore) {
@@ -2901,6 +2927,151 @@ export class MatchEngine {
       }
     }
     return true;
+  }
+
+  /** The teammate (not `ent`) who has the ball at his feet right now, or null (loose ball, pass in flight, opponent). */
+  private findTeammateCarrier(ent: MatchPlayerEntity): MatchPlayerEntity | null {
+    const ball = this.ball;
+    if (ball.lastTouchTeam !== ent.teamSide || ball.position.y > 1.0) return null;
+    let carrier: MatchPlayerEntity | null = null;
+    if (this.dribbleCarrierId) {
+      carrier = this.entities.find((e) => e.profile.id === this.dribbleCarrierId) ?? null;
+    }
+    if (!carrier) {
+      const near = this.findCurrentBallCarrier(ent.teamSide);
+      if (near && ball.lastTouchPlayerId === near.profile.id) carrier = near;
+    }
+    if (!carrier || carrier.teamSide !== ent.teamSide || carrier.profile.id === ent.profile.id) return null;
+    // The ball must still be on his feet: a pass or shot that just left them is not "carried"
+    const d = Math.hypot(ball.position.x - carrier.position.x, ball.position.z - carrier.position.z);
+    const relV = Math.hypot(ball.velocity.x - carrier.velocity.x, ball.velocity.z - carrier.velocity.z);
+    return d <= 1.6 && relV <= 5.0 ? carrier : null;
+  }
+
+  /**
+   * Where an off-ball player goes while a teammate carries the ball: a spot where he can receive a pass.
+   * Forwards (and wingers / the No. 10) run into the space toward the opponents' goal, staying onside;
+   * midfielders offer an angle 8-20 m from the carrier; defenders stay behind the ball as cover (adventurous
+   * full-backs overlap on their own wing). The spot is then nudged to the nearby position with the most room
+   * and a passing lane free of opponents, away from other teammates. Returns world coordinates.
+   */
+  private computeSupportSpot(
+    ent: MatchPlayerEntity,
+    carrier: MatchPlayerEntity,
+    attackDir: 1 | -1,
+    anchorX: number,
+    anchorZ: number
+  ): { x: number; z: number } {
+    const halfL = PITCH_LENGTH / 2;
+    const halfW = PITCH_WIDTH / 2;
+    // Work in the attacking frame: +x always toward the opponents' goal
+    const cx = carrier.position.x * attackDir;
+    const cz = carrier.position.z;
+    const ax = anchorX * attackDir;
+    const az = anchorZ;
+    const role = ent.slot.role;
+    const habits = ent.profile.habits;
+    const offBall = ent.profile.attributes.offTheBall / 100;
+    const runDesire = offBall * 0.6 + habits.attackingRuns * 0.4;
+
+    // Offside line: the second-last defender, but never behind the ball or inside our own half
+    const defSide: 'home' | 'away' = ent.teamSide === 'home' ? 'away' : 'home';
+    const offsideLine =
+      this.settings?.offsideEnabled === false
+        ? halfL
+        : Math.max(this.computeSecondLastDefenderX(defSide) * attackDir, cx, 0);
+    const onsideMaxX = Math.min(offsideLine - 0.8, halfL - 6);
+
+    const isRunner = ent.slot.group === 'FWD' || role === 'LW' || role === 'RW' || role === 'CAM';
+    let lx: number;
+    let lz = az;
+    let minGap = 8; // keep this far from the carrier so the two don't crowd one defender
+    if (isRunner) {
+      const depth = 9 + offBall * 7 + habits.attackingRuns * 4;
+      lx = Math.min(Math.max(ax, cx + depth), onsideMaxX);
+    } else if (ent.slot.group === 'MID' && runDesire > 0.55) {
+      lx = Math.min(Math.max(ax, cx + 4 + runDesire * 6), onsideMaxX);
+    } else if (ent.slot.group === 'MID') {
+      // Holding midfielder: a safe angled option level with or just behind the ball
+      lx = Math.min(ax, cx - 2) * 0.5 + (cx - 3) * 0.5;
+    } else {
+      // Defenders: hold the line behind the ball; a full-back with the attacking habit overlaps on his wing
+      const fullBack = role === 'LB' || role === 'RB';
+      const sameWing = Math.sign(cz || 1) === Math.sign(az || 1) && Math.abs(cz) > halfW * 0.3;
+      if (fullBack && sameWing && habits.attackingRuns > 0.6 && cx > -halfL * 0.2) {
+        lx = Math.min(cx + 6, onsideMaxX);
+        lz = Math.sign(az || 1) * (halfW - 3.5);
+      } else {
+        lx = Math.min(ax, cx - 7);
+      }
+      minGap = 10;
+    }
+    // Wingers who like to come inside cut in a little
+    if ((role === 'LW' || role === 'RW') && Math.abs(habits.insideVsWide) > 0.15) {
+      lz -= Math.sign(lz || 1) * habits.insideVsWide * 4.0;
+    }
+
+    // Spread out from the carrier
+    let gx = lx - cx;
+    let gz = lz - cz;
+    let gap = Math.hypot(gx, gz);
+    if (gap < minGap) {
+      if (gap < 0.5) {
+        gx = 0;
+        gz = az >= cz ? 1 : -1;
+        gap = 1;
+      }
+      // push sideways rather than backwards so a runner keeps his depth
+      const need = minGap / gap;
+      lz = cz + gz * need;
+      if (Math.abs(lz - cz) < minGap * 0.7) lz = cz + Math.sign(gz || 1) * minGap * 0.7;
+      if (!isRunner) lx = cx + gx * need;
+    }
+
+    // Pick the nearby spot with the most room and a clear passing lane
+    const opps = this.entities.filter((e) => e.teamSide !== ent.teamSide);
+    const mates = this.entities.filter(
+      (e) => e.teamSide === ent.teamSide && e !== ent && e !== carrier && e.slot.role !== 'GK'
+    );
+    const offsets: Array<[number, number]> = [
+      [0, 0], [0, 4], [0, -4], [3, 0], [-3, 0], [3, 3.5], [3, -3.5], [-2.5, 3.5], [-2.5, -3.5],
+    ];
+    let bestX = lx;
+    let bestZ = lz;
+    let bestScore = -Infinity;
+    for (const [ox, oz] of offsets) {
+      const px = Math.min(lx + ox, onsideMaxX);
+      const pz = Math.max(-halfW + 2, Math.min(halfW - 2, lz + oz));
+      let room = 9;
+      let lane = 6;
+      const sx = px - cx;
+      const sz = pz - cz;
+      const segL2 = sx * sx + sz * sz || 1;
+      for (const o of opps) {
+        const qx = o.position.x * attackDir;
+        const qz = o.position.z;
+        room = Math.min(room, Math.hypot(qx - px, qz - pz));
+        // distance from this opponent to the passing line carrier -> spot
+        const t = Math.max(0, Math.min(1, ((qx - cx) * sx + (qz - cz) * sz) / segL2));
+        lane = Math.min(lane, Math.hypot(cx + sx * t - qx, cz + sz * t - qz));
+      }
+      let crowd = 0;
+      for (const m of mates) {
+        const mx = m.targetPos.x * attackDir;
+        const mz = m.targetPos.z;
+        const md = Math.hypot(mx - px, mz - pz);
+        if (md < 6) crowd += 6 - md;
+      }
+      const score = room * 1.0 + lane * 1.3 - crowd * 1.2 - Math.hypot(ox, oz) * 0.35 + (ox > 0 && isRunner ? 0.6 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestX = px;
+        bestZ = pz;
+      }
+    }
+
+    bestX = Math.max(-halfL + 3, Math.min(halfL - 3, bestX));
+    return { x: bestX * attackDir, z: bestZ };
   }
 
   private isSecondClosestOutfieldToBall(ent: MatchPlayerEntity): boolean {
