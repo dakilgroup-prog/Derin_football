@@ -8,7 +8,7 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
 ## Agent handoff
 
 ### Claude
-- **Son oturum:** 2026-12-12
+- **Son oturum:** 2026-12-13
 - **Çalışma yeri:** ana klasör (`c:\Users\AME\3Dtest`), dal `main`
 - **Yapılan:**
   - İki ajanlı kural sistemi kuruldu (commit'lendi).
@@ -41,8 +41,23 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Huawei P30 denemesi: çok daha hızlı. Sağdaki bazı düğmeler ekran dışında kalıyordu: sağ üst düğme sırası, skor tabelası ve XP bildirimi artık güvenli alan (çentik, yuvarlak köşe) boşluğuyla konumlanıyor; Chrome'un sistem yazı boyutuyla yazıyı büyütmesi kapalı (`text-size-adjust`). Gerçek telefonda doğrulanmadı.
   - Saha yeşili koyulaştırıldı (shader'da çim x0,5, 3D çim yaprakları da), top daha görünür. Tüm cihazlarda.
 - **Fotoğraf kaynakları (2026-12-12):** 193 fotoğraf tarandı: 151 eşik üstü, 31 gözle aynı (`trace_sources.cjs --accept`). Kaynağı bulunamayan 11 fotoğraftan 6 tanesi serbest lisanslı Commons fotoğrafıyla değişti (`apply_head.cjs`: ws_015, 036, 070, 093, 151, 194). 5 tanesinde uygun aday yok (ws_040, 061, 150, 159, 196); bunlar silindi ve `NO_FREE_HEAD_PHOTO` listesine girdi. Sonuç: 195 fotoğraf, her birinin CREDITS.md satırı var.
+- **Yüz, vücut, oyun ve saha (2026-12-13, commit'lendi ve yayında):**
+  - Kafa takibi çalışıyor (kemik adı `mixamorigHead`; baş ve boyun topa döner). Müfettiş (inspector) kamerası yüzü kafa kemiğinden izliyor. Etnik/yaş yüz morph'ları kapatıldı: yüzü 2–10 cm kaydırıyor, gözler ve dişler yerinde kalıyordu. Saç rengi doku ortalamasına göre düzeltildi.
+  - Yeni saçlar: topuz (Haaland, Raya, Lunin, Söyüncü) ve at kuyruğu (13 oyuncu), `hair_extra.glb` (`scripts/hair/build_extra_hair.cjs`, MakeHuman CC0/CC BY, `public/assets/models/CREDITS.md`). Haaland fotoğrafı yenilendi (ws_164, CC BY-SA, `apply_head.cjs`).
+  - Oyun: kontrol edilen oyuncu 0,6 s girişsiz kalınca AI'a geçiyor (pas/çalım, yerinde yürüme bitti). Kamera: top ekran kenarına yaklaşınca geniş plana geçip bakış noktasını topa çekiyor. Duran top: atıcı yerine varmadan düdük çalmıyor (en çok +8 s), korner 3 m geriden koşu, taçta top göğüste taşınıp baş üstüne kalkıyor; taç klibini her kare `Idle`'a çeviren eski hata düzeltildi.
+  - Saha: daha koyu ve canlı yeşil, çizgili korner direkleri ve logolu bayraklar, yan hakemlerin elinde bayrak (el kemiği adı düzeltildi), 1,25 m reklam panoları (`PitchAdBoards.ts`: 7 s'de bir kayarak değişen ve akan reklamlar, kurgusal sponsorlar), stadyum adı DERIN FIELD ve logo (`public/assets/branding/derin_field_logo.svg`).
+- **Gol, kaleci, kart, antrenman (2026-12-13, commit'lendi ve yayında):**
+  - Gol: top çizgide donmuyor, fileye girip yavaşlıyor (`BallPhysics.netGoalSign`), file çarpma yönünde ve hızla orantılı esniyor. Santrayı golü yiyen takım kullanıyor (eskiden topa son dokunanın rakibiydi).
+  - Kart: cezalı oyuncu ve 1–2 takım arkadaşı hakeme 3 s itiraz ediyor. Kaleci: kale vuruşunda topu koyup geri geri yürüyor, sonra koşup vuruyor (bazen boştaki stopere kısa pas); tuttuğu topu yakındaki boş arkadaşına elle atıyor ya da degaj yapıyor.
+  - Antrenman modu (`TrainingSession.ts`): şut, pas ikilileri, koşu turu; oyuncu adıyla çağrılınca kameraya gelir, yakın planda AI ile sesli sohbet, "dön" ile antrenmana döner. Yüz: yüklemede üretilen `Blink`/`Smile`/`BrowUp` morph'ları (göz kırpma her oyuncuda).
 - **Commit edilmemiş:** —
 - **Kararlar:**
+  - Yüz morph'ları (`Face_African/Asian/Mature`) kullanılmıyor; düzeltmek için gözler/dişler de morph'lanmalı (Blender).
+  - Reklam panolarında gerçek marka yok; sponsorlar kurgusal, DERIN FIELD logosu projeye ait.
+  - Oyuncu boyları zaten gerçek veriden (`heightCm`, model ölçeği boy/180); değişiklik gerekmedi.
+  - Kale vuruşu kuralla ayaktır; elle atış yalnızca kalecinin tuttuğu topta yapılır.
+  - Yüz ifadeleri GLB'ye değil koda eklendi (Blender ve yüz projeksiyonu bake'i gerekmez). Gerçek morph'lar için GLB'ye Blender'da shape key eklemek daha iyi sonuç verir.
+  - Antrenmanda maç motoru boşaltılır; çıkışta maç yeniden başlar ve menü açılır (açılıştaki gibi).
   - Android uygulaması TWA'dır, yani siteyi Chrome ile tam ekran açar. Oyun güncellemesi için yeni APK gerekmez, `deploy_fpo.sh` yeterlidir.
   - İmza anahtarı (`fpo-release.jks`) kaybolursa uygulama güncellenemez; yedeklenmeli.
   - Kurallar yalnızca `.agents/rules/` altında; git kuralları yalnızca `AGENTS.md` §4'te.
@@ -56,7 +71,7 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Yayın: oyun AMENIUM ile aynı Lightsail sunucusunda (18.158.68.178), **https://ameborsa.com/fpo/** (çalışıyor; Caddy'de ameborsa.com bloğunun içinde `handle_path /fpo/*`) ve `fpo.ameborsa.com` (Caddy bloğu hazır, DNS A kaydı yetkili bölgede henüz yok). Dosyalar `/srv/fpo`; derleme göreli taban (`base: './'`, kodda `assetUrl()`), tek kopya iki adreste de çalışır. ameborsa.com Cloudflare'de değil, DNS AWS'de. SSH anahtarı `c:\projects\test project\LightsailDefaultKey-eu-central-1.pem` (git'e girmez).
   - Oyuncu görünümü kayıtlı oyundan değil koddaki veriden gelir (`storage.ts` yüklemede yeniler).
   - `launch_fpo.cmd` hâlâ 127.0.0.1'e bağlı: telefona açmak (LAN, HTTPS tünel ya da yayın) kullanıcının kararını bekliyor.
-- **Sıradaki adım:** Fotoğraf değişikliklerini kullanıcı onayıyla commit et ve `deploy_fpo.sh` ile yayınla. Sonra, kullanıcının dediği gibi, yüz ve vücut iyileştirmeleri (bkz. Backlog: fotoğraf kalitesi, kafa takibi).
+- **Sıradaki adım:** Kullanıcının denemesini bekle (antrenman modu sesli sohbet, gol/file, kaleci). İsteğe bağlı: Blender'da gerçek yüz shape key'leri (göz kırpmada kapak lekesi), Haaland varsayılan kadroda değil, rasta saç (CC BY, ~30k üçgen, ağır), De Bruyne saç rengi fazla turuncu, portre üreticisinde topuz çizimi.
 
 ### Gemini
 - **Son oturum:** 2026-12-12 (Antigravity kaydına göre son komut `/compact`, 10:22)
@@ -94,6 +109,7 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-13 · Claude: Gol fileye giriyor ve file esniyor, santra golü yiyen takımda, kart itirazı, kaleci geri adımlı kale vuruşu ve elle atış, antrenman modu (`TrainingSession`: çağrılan oyuncuyla yakın planda AI sohbet), yüz morph'ları (göz kırpma/gülümseme/kaş); kafa takibi, topuz/at kuyruğu saçları, Haaland fotoğrafı, reklam panoları, korner bayrakları, yan hakem bayrakları, DERIN FIELD logosu, gerçekçi duran toplar, top sürenin otomatik pası/çalımı, kamera düzeltmesi.
 - 2026-12-12 · Claude: Yüz fotoğraflarının kaynakları çıkarıldı (CREDITS.md 195 satır); kaynağı bilinmeyen 6 fotoğraf serbest lisanslıyla değişti, 5 tanesi silindi (`NO_FREE_HEAD_PHOTO`).
 - 2026-12-12 · Claude: Telefon modu (Galaxy A14/P30: kare başına ~19 M → ~1 M üçgen, basit seyirci ve koltuk, FPS göstergesi, güvenli alan), daha koyu saha yeşili, Android uygulaması (TWA, `android/`, `scripts/build_android.sh`, https://ameborsa.com/fpo/fpo.apk).
 - 2026-12-12 · Claude: Oyun yayında: https://ameborsa.com/fpo/ (Lightsail + Caddy, `scripts/deploy_fpo.sh`); dokunmatik kontroller; göreli dosya yolları (`assetUrl`); 12 serbest lisanslı tezahürat kaydı; fotoğraf kaynak tarama aracı.

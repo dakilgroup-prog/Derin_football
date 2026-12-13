@@ -48,7 +48,16 @@ export interface MatchPlayerEntity {
   positionalOffset: { dx: number; dz: number };
   wanderTimer: number;
   wanderOffset: { x: number; z: number };
-  gkPhase: 'READY' | 'HOLDING_SAVE' | 'PUNTING' | 'GOALKICK_SETUP' | 'GOALKICK_STRIKE';
+  gkPhase:
+    | 'READY'
+    | 'HOLDING_SAVE'
+    | 'PUNTING'
+    | 'THROWING'
+    | 'GOALKICK_SETUP'
+    | 'GOALKICK_BACKSTEP'
+    | 'GOALKICK_STRIKE';
+  /** Goal kick / throw: the team-mate the keeper plays a short ball to (null = long ball). */
+  gkShortTargetId?: string | null;
   gkPhaseTimer: number;
   gkSavedClip: AnimClipName;
   gkKickImmunity: number;
@@ -88,6 +97,12 @@ interface ActiveSetPieceScene {
   victimId?: string;
   culpritId?: string;
   wallPlayerIds: string[];
+  /** Seconds the restart was held because the taker was still walking up. */
+  waitExtension?: number;
+  /** Throw-in: 0..1 progress of lifting the ball over the head. */
+  liftT?: number;
+  /** Teammates of the booked player who walk up to the referee and protest the card. */
+  protesterIds?: string[];
   wallCenterPos?: THREE.Vector3;
   wallNormalYaw?: number;
   playerTargets: Map<string, { pos: THREE.Vector3; yaw: number; clip?: AnimClipName }>;
@@ -107,6 +122,11 @@ export interface MatchTelemetryCallbacks {
   onMatchEnded: () => void;
 }
 
+/** No-input time after which the AI plays the human-controlled player (hybrid mode). */
+const HUMAN_AUTOPILOT_S = 0.6;
+/** How long the booked player (and teammates who join him) protest a card. */
+const PROTEST_SECONDS = 3.0;
+
 export class MatchEngine {
   public entities: MatchPlayerEntity[] = [];
   public officials: MatchOfficialEntity[] = [];
@@ -122,6 +142,8 @@ export class MatchEngine {
   public isPaused = false;
   public isFinished = false;
   public celebrationTimer = 0;
+  /** The team that conceded the last goal kicks off after it (not "whoever touched the ball last"). */
+  private kickoffAfterGoalSide: 'home' | 'away' = 'home';
   /** Instant replay recorder/player (V key, and automatically after every goal). */
   public replay!: ReplaySystem;
   /** Recorder time of the last goal, replayed once the celebration ends. */
@@ -154,6 +176,8 @@ export class MatchEngine {
   private offsideCooldown = 0;
   private vanishingSprayTimer = 0;
   private bufferedShootTimer = 0;
+  /** Seconds since the human last touched any control; past HUMAN_AUTOPILOT_S the AI plays the controlled player. */
+  private humanIdleSeconds = 99;
   /** Human shot height (single press = low, double press = high) waiting for the next home shot. */
   private humanShotHeight: 'low' | 'high' | null = null;
   private humanShotHeightUntil = 0;
@@ -186,6 +210,9 @@ export class MatchEngine {
       this.sound.triggerCrowdReaction('gasp');
       this.stadium.triggerCrowdEvent('NEAR_MISS', this.ball.lastTouchTeam || 'home');
     });
+    // a scored ball flies on into the net; the net bulges where it is hit
+    this.ball.onNetHit = (pos, outward, speed) =>
+      this.stadium.triggerGoalNetRipple(pos.x < 0 ? 'left' : 'right', pos, outward, speed);
     this.replay = this.createReplay();
   }
 
@@ -793,7 +820,9 @@ export class MatchEngine {
       if (
         e.gkPhase === 'HOLDING_SAVE' ||
         e.gkPhase === 'PUNTING' ||
-        (e.gkPhase === 'GOALKICK_SETUP' && e.position.distanceTo(this.ball.position) < 2.4)
+        e.gkPhase === 'THROWING' ||
+        ((e.gkPhase === 'GOALKICK_SETUP' || e.gkPhase === 'GOALKICK_BACKSTEP') &&
+          e.position.distanceTo(this.ball.position) < 3.4)
       ) {
         return e;
       }
@@ -857,11 +886,13 @@ export class MatchEngine {
     if (this.celebrationTimer > 0) {
       this.syncBallCarrierNameLabels(null);
       this.celebrationTimer -= dt;
+      // the ball keeps moving inside the goal (BallPhysics net mode) instead of freezing on the line
+      this.ball.step(dt, true);
       for (const e of this.entities) {
         e.athlete.update(dt, this.ball.position);
       }
       if (this.celebrationTimer <= 0) {
-        const kickoffSide = this.ball.lastTouchTeam === 'home' ? 'away' : 'home';
+        const kickoffSide = this.kickoffAfterGoalSide;
         const goalAt = this.goalReplayAt;
         this.goalReplayAt = null;
         // slow-motion replay of the build-up and the goal, then the kickoff
@@ -980,6 +1011,16 @@ export class MatchEngine {
     }
 
     // Buffer human CTRL-Shoot & Pass inputs across frames so mid-dribble touches/cooldowns NEVER swallow a shortcut press!
+    const anyHumanInput =
+      Math.hypot(input.moveX, input.moveZ) > 0.06 ||
+      input.sprint ||
+      input.passTriggered ||
+      input.throughTriggered ||
+      input.crossTriggered ||
+      input.shootTriggered ||
+      input.shootChargingPower > 0 ||
+      input.switchOrTackleTriggered;
+    this.humanIdleSeconds = anyHumanInput ? 0 : this.humanIdleSeconds + dt;
     this.bufferedShootTimer = Math.max(0, this.bufferedShootTimer - dt);
     this.bufferedPassTimer = Math.max(0, this.bufferedPassTimer - dt);
     if (this.bufferedPassTimer <= 0) {
@@ -1032,7 +1073,13 @@ export class MatchEngine {
         ent.activeOverride = null;
       }
 
-      if (this.settings.controlMode === 'hybrid' && ent.profile.id === this.controlledPlayerId) {
+      // Autopilot: with no input for a moment the controlled player is played by the AI (pass, take on, shoot),
+      // instead of standing on the ball while a defender closes in. Any input hands control straight back.
+      if (
+        this.settings.controlMode === 'hybrid' &&
+        ent.profile.id === this.controlledPlayerId &&
+        (this.humanIdleSeconds < HUMAN_AUTOPILOT_S || this.bufferedShootTimer > 0 || this.bufferedPassKind)
+      ) {
         this.stepHumanControlledPlayer(ent, dt, input);
       } else {
         this.stepAiPlayer(ent, dt);
@@ -1681,6 +1728,26 @@ export class MatchEngine {
     this.learning.recordPassAttempt(gk.profile, true, false);
   }
 
+  /** A team-mate in front of the keeper, minDist..maxDist away, with no opponent within 6 m of him. */
+  private pickKeeperShortOption(gk: MatchPlayerEntity, minDist: number, maxDist: number): MatchPlayerEntity | null {
+    const attackDir: 1 | -1 = gk.teamSide === 'home' ? 1 : -1;
+    let best: MatchPlayerEntity | null = null;
+    let bestScore = -Infinity;
+    for (const m of this.entities) {
+      if (m.teamSide !== gk.teamSide || m.slot.role === 'GK') continue;
+      const d = m.position.distanceTo(gk.position);
+      if (d < minDist || d > maxDist || (m.position.x - gk.position.x) * attackDir < 3) continue;
+      const free = this.distanceToNearestOpponent(m);
+      if (free < 6) continue;
+      const score = free - d * 0.15;
+      if (score > bestScore) {
+        bestScore = score;
+        best = m;
+      }
+    }
+    return best;
+  }
+
   private stepGoalkeeperAi(gk: MatchPlayerEntity, dt: number): void {
     const attackDir: 1 | -1 = gk.teamSide === 'home' ? 1 : -1;
     const ownGoalX = -attackDir * (PITCH_LENGTH / 2);
@@ -1712,6 +1779,18 @@ export class MatchEngine {
       ball.spin.set(0, 0, 0);
 
       if (gk.gkPhaseTimer <= 0) {
+        // A free team-mate close by gets the ball thrown to him; otherwise the keeper punts it upfield.
+        const throwTo = Math.random() < 0.65 ? this.pickKeeperShortOption(gk, 9, 30) : null;
+        if (throwTo) {
+          gk.gkShortTargetId = throwTo.profile.id;
+          gk.facingYaw = Math.atan2(throwTo.position.x - gk.position.x, throwTo.position.z - gk.position.z);
+          gk.athlete.root.rotation.y = gk.facingYaw;
+          gk.velocity.set(0, 0, 0);
+          gk.athlete.setClip('ThrowIn', 1.15, true);
+          gk.gkPhase = 'THROWING';
+          gk.gkPhaseTimer = 0.62;
+          return;
+        }
         // Stand up facing downfield and punt / shoot the ball high away upfield!
         gk.facingYaw = Math.atan2(attackDir, 0);
         gk.athlete.root.rotation.y = gk.facingYaw;
@@ -1743,37 +1822,105 @@ export class MatchEngine {
       return;
     }
 
+    if (gk.gkPhase === 'THROWING') {
+      // overarm throw: the ball goes back over the head, then is released toward the team-mate
+      gk.gkPhaseTimer -= dt;
+      gk.athlete.update(dt, ball.position);
+      const target = this.entities.find((e) => e.profile.id === gk.gkShortTargetId);
+      const prog = Math.max(0, Math.min(1, 1 - gk.gkPhaseTimer / 0.62));
+      const fx = Math.sin(gk.facingYaw);
+      const fz = Math.cos(gk.facingYaw);
+      const reach = -0.25 + 0.75 * prog;
+      ball.position.set(gk.position.x + fx * reach, 1.75 + 0.35 * Math.sin(prog * Math.PI), gk.position.z + fz * reach);
+      ball.velocity.set(0, 0, 0);
+      ball.spin.set(0, 0, 0);
+      if (gk.gkPhaseTimer <= 0) {
+        gk.gkPhase = 'READY';
+        const aim = target
+          ? target.position.clone().addScaledVector(target.velocity, 0.35)
+          : new THREE.Vector3(gk.position.x + attackDir * 20, 0, gk.position.z);
+        const d = new THREE.Vector3().subVectors(aim, ball.position).setY(0);
+        const dist = Math.max(4, d.length());
+        d.normalize();
+        // a low, quick throw that bounces once and rolls to his feet
+        const hs = Math.min(19, 8.5 + dist * 0.38);
+        ball.velocity.set(d.x * hs, 2.2, d.z * hs);
+        ball.recordTouch(gk.profile.id, gk.teamSide);
+        this.consecutiveHeaders = 0;
+        gk.gkKickImmunity = 1.0;
+        gk.actionCooldown = 0.8;
+        this.sound.playKick(0.3);
+        this.learning.recordPassAttempt(gk.profile, true, false);
+      }
+      return;
+    }
+
     if (gk.gkPhase === 'GOALKICK_SETUP') {
-      // Walk/jog to the run-up spot behind the placed ball first (never snap: that read as teleporting).
-      const setupX = ball.position.x - attackDir * 2.35;
-      const setupZ = ball.position.z - attackDir * 0.42;
-      const toSetupX = setupX - gk.position.x;
-      const toSetupZ = setupZ - gk.position.z;
-      const toSetup = Math.hypot(toSetupX, toSetupZ);
-      if (toSetup > 0.3) {
-        const walkSpd = Math.min(6.2, Math.max(1.6, toSetup * 2.2));
-        gk.velocity.set((toSetupX / toSetup) * walkSpd, 0, (toSetupZ / toSetup) * walkSpd);
-        gk.gkPhaseTimer = Math.max(gk.gkPhaseTimer, 0.42);
+      // 1) Walk up to the ball and set it down (stand right behind it for a moment) ...
+      const placeX = ball.position.x - attackDir * 0.55;
+      const placeZ = ball.position.z;
+      const toX = placeX - gk.position.x;
+      const toZ = placeZ - gk.position.z;
+      const to = Math.hypot(toX, toZ);
+      if (to > 0.3) {
+        const walkSpd = Math.min(5.5, Math.max(1.6, to * 2.0));
+        gk.velocity.set((toX / to) * walkSpd, 0, (toZ / to) * walkSpd);
+        gk.gkPhaseTimer = Math.max(gk.gkPhaseTimer, 0.55);
         this.integrateEntityMotion(gk, dt, true);
         return;
       }
-      gk.gkPhaseTimer -= dt;
       gk.velocity.set(0, 0, 0);
       gk.facingYaw = Math.atan2(ball.position.x - gk.position.x, ball.position.z - gk.position.z);
       gk.athlete.root.rotation.y = gk.facingYaw;
+      gk.gkPhaseTimer -= dt;
       this.integrateEntityMotion(gk, dt, true);
-
       if (gk.gkPhaseTimer <= 0) {
-        // Begin dynamic 2-step goal-kick run-up toward the placed ball!
+        // short goal kick to a free centre-back now and then, otherwise long
+        gk.gkShortTargetId = Math.random() < 0.4 ? this.pickKeeperShortOption(gk, 10, 26)?.profile.id ?? null : null;
+        gk.gkPhase = 'GOALKICK_BACKSTEP';
+        gk.gkPhaseTimer = 0.4; // pause once he has stepped back
+      }
+      return;
+    }
+
+    if (gk.gkPhase === 'GOALKICK_BACKSTEP') {
+      // 2) ... then a few steps backwards, still facing the ball, to the start of his run-up.
+      const target = this.entities.find((e) => e.profile.id === gk.gkShortTargetId);
+      const aimX = target ? target.position.x - ball.position.x : attackDir;
+      const aimZ = target ? target.position.z - ball.position.z : 0;
+      const aimLen = Math.hypot(aimX, aimZ) || 1;
+      const runUp = target ? 1.6 : 2.7;
+      const setupX = ball.position.x - (aimX / aimLen) * runUp - (aimZ / aimLen) * 0.35;
+      const setupZ = ball.position.z - (aimZ / aimLen) * runUp + (aimX / aimLen) * 0.35;
+      const bx = setupX - gk.position.x;
+      const bz = setupZ - gk.position.z;
+      const bd = Math.hypot(bx, bz);
+      gk.facingYaw = Math.atan2(ball.position.x - gk.position.x, ball.position.z - gk.position.z);
+      gk.athlete.root.rotation.y = gk.facingYaw;
+      if (bd > 0.12) {
+        const step = Math.min(bd, 1.25 * dt);
+        gk.position.x += (bx / bd) * step;
+        gk.position.z += (bz / bd) * step;
+        gk.athlete.root.position.copy(gk.position);
+        gk.velocity.set(0, 0, 0);
+        gk.athlete.setClip('Walk', -0.95, false); // the walk cycle played backwards = stepping back
+        gk.athlete.update(dt, ball.position);
+        return;
+      }
+      gk.athlete.setClip('KeeperReady', 1.0, false);
+      gk.athlete.update(dt, ball.position);
+      gk.gkPhaseTimer -= dt;
+      if (gk.gkPhaseTimer <= 0) {
+        // 3) run-up and strike
         gk.gkPhase = 'GOALKICK_STRIKE';
-        gk.gkPhaseTimer = 0.48;
-        gk.athlete.setClip('KeeperGoalKick', 1.05, true);
+        gk.gkPhaseTimer = target ? 0.4 : 0.48;
+        gk.athlete.setClip(target ? 'Pass' : 'KeeperGoalKick', 1.05, true);
         const runVec = new THREE.Vector3(
-          ball.position.x - attackDir * 0.35 - gk.position.x,
+          ball.position.x - (aimX / aimLen) * 0.35 - gk.position.x,
           0,
-          ball.position.z - attackDir * 0.22 - gk.position.z
+          ball.position.z - (aimZ / aimLen) * 0.35 - gk.position.z
         );
-        gk.velocity.set(runVec.x / 0.48, 0, runVec.z / 0.48);
+        gk.velocity.set(runVec.x / gk.gkPhaseTimer, 0, runVec.z / gk.gkPhaseTimer);
       }
       return;
     }
@@ -1784,7 +1931,14 @@ export class MatchEngine {
       if (gk.gkPhaseTimer <= 0) {
         gk.gkPhase = 'READY';
         gk.velocity.multiplyScalar(0.25);
-        this.launchKeeperAerialKick(gk, true);
+        const shortTo = this.entities.find((e) => e.profile.id === gk.gkShortTargetId);
+        gk.gkShortTargetId = null;
+        if (shortTo) {
+          this.executePass(gk, shortTo, 'ground', new THREE.Vector3(attackDir, 0, 0), true, true);
+          gk.gkKickImmunity = 1.0;
+        } else {
+          this.launchKeeperAerialKick(gk, true);
+        }
       }
       return;
     }
@@ -3344,6 +3498,30 @@ export class MatchEngine {
       }
     }
 
+    // A card brings one or two of the booked player's teammates to the referee to protest (not wall players).
+    const protesterIds: string[] = [];
+    if (cardShown !== 'none') {
+      const mates = this.entities
+        .filter(
+          (e) =>
+            e.teamSide === defendingSide &&
+            e.slot.role !== 'GK' &&
+            e.profile.id !== culprit.profile.id &&
+            !wallPlayerIds.includes(e.profile.id) &&
+            e.position.distanceTo(culprit.position) < 26
+        )
+        .sort((a, b) => a.position.distanceTo(culprit.position) - b.position.distanceTo(culprit.position))
+        .slice(0, cardShown === 'red' ? 2 : 1 + (Math.random() < 0.5 ? 1 : 0));
+      const lines = isTr
+        ? ['Hakem, ne kartı?!', 'Olur mu öyle hocam!', 'Topa girdi!', 'Hiç temas yok!']
+        : ['Come on ref, a card?!', 'He got the ball!', 'No way ref!', 'That was nothing!'];
+      mates.forEach((m, i) => {
+        protesterIds.push(m.profile.id);
+        m.velocity.set(0, 0, 0);
+        m.athlete.showSpeechBubble(lines[(i + Math.floor(Math.random() * lines.length)) % lines.length], 2.4);
+      });
+    }
+
     const refStand = isPenalty
       ? new THREE.Vector3(spot.x - attackDir * 2.2, 0, 5.8)
       : new THREE.Vector3(
@@ -3415,6 +3593,7 @@ export class MatchEngine {
       takerId: taker.profile.id,
       victimId: victim.profile.id,
       culpritId: culprit.profile.id,
+      protesterIds,
       wallPlayerIds,
       wallCenterPos,
       wallNormalYaw,
@@ -3616,8 +3795,8 @@ export class MatchEngine {
       awardedSide,
       spot,
       elapsed: 0,
-      setupDuration: 0.72,
-      totalDuration: 1.48,
+      setupDuration: 1.6,
+      totalDuration: 2.4,
       whistleBlownForRestart: false,
       sprayApplied: false,
       cardShown: 'none',
@@ -3656,13 +3835,11 @@ export class MatchEngine {
     const taker = this.pickBestSetPieceTaker(awardedSide, 'corner', spot);
     const playerTargets = new Map<string, { pos: THREE.Vector3; yaw: number; clip?: AnimClipName }>();
 
-    // Corner taker stands 2.1m diagonally behind the corner arc, raising an arm to signal the corner routine!
-    const takerStand = new THREE.Vector3(
-      endSign * (PITCH_LENGTH / 2 + 0.95),
-      0,
-      cornerZSign * (PITCH_WIDTH / 2 + 1.05)
-    );
+    // Corner taker places the ball, steps back ~3 m behind it (a little to the side, for a curling approach)
+    // and raises an arm to signal the routine before a short run-up.
     const aimIntoBoxYaw = Math.atan2(-endSign * 9.5, -cornerZSign * (PITCH_WIDTH / 2));
+    const aimX = Math.sin(aimIntoBoxYaw), aimZ = Math.cos(aimIntoBoxYaw);
+    const takerStand = new THREE.Vector3(spot.x - aimX * 3.0 - aimZ * 0.7, 0, spot.z - aimZ * 3.0 + aimX * 0.7);
     playerTargets.set(taker.profile.id, {
       pos: takerStand,
       yaw: aimIntoBoxYaw,
@@ -3746,8 +3923,8 @@ export class MatchEngine {
       awardedSide,
       spot,
       elapsed: 0,
-      setupDuration: 1.45,
-      totalDuration: 1.98,
+      setupDuration: 2.6,
+      totalDuration: 3.4,
       whistleBlownForRestart: false,
       sprayApplied: false,
       cardShown: 'none',
@@ -3781,6 +3958,17 @@ export class MatchEngine {
     if (sp.kind === 'FREE_KICK' && !sp.sprayApplied && sp.elapsed >= 1.95) {
       sp.sprayApplied = true;
       this.stadium.showVanishingSpray(sp.spot, sp.wallCenterPos, sp.wallNormalYaw);
+    }
+
+    // 1b. No restart before the taker is in place: hold the whistle (and shift the strike) while he is still
+    // walking up, so nobody throws or kicks from metres away. Capped at +8 s (a taker can be ~60 m away).
+    const takerTarget = taker ? sp.playerTargets.get(taker.profile.id) : undefined;
+    const takerSettled =
+      !taker || !takerTarget || Math.hypot(taker.position.x - takerTarget.pos.x, taker.position.z - takerTarget.pos.z) < 0.3;
+    if (!sp.whistleBlownForRestart && !takerSettled && sp.elapsed >= sp.setupDuration - 0.7 && (sp.waitExtension ?? 0) < 8) {
+      sp.setupDuration += dt;
+      sp.totalDuration += dt;
+      sp.waitExtension = (sp.waitExtension ?? 0) + dt;
     }
 
     // 2. Referee Restart Whistle & Taker Run-Up Start (ball stays stationary until exact boot impact!)
@@ -3845,7 +4033,13 @@ export class MatchEngine {
       const fwdX = Math.sin(taker.facingYaw);
       const fwdZ = Math.cos(taker.facingYaw);
       if (!sp.whistleBlownForRestart) {
-        this.ball.position.set(taker.position.x + fwdX * 0.28, 1.48, taker.position.z + fwdZ * 0.28);
+        // carried at chest height while walking to the line, raised over the head once he is set
+        const lift = takerSettled ? Math.min(1, (sp.liftT = (sp.liftT ?? 0) + dt * 2.5)) : 0;
+        this.ball.position.set(
+          taker.position.x + fwdX * (0.3 - 0.36 * lift),
+          1.18 + 0.78 * lift,
+          taker.position.z + fwdZ * (0.3 - 0.36 * lift)
+        );
       } else {
         const throwProg = Math.min(1, (sp.elapsed - sp.setupDuration) / Math.max(0.1, sp.totalDuration - sp.setupDuration));
         const archBack = Math.sin(throwProg * Math.PI);
@@ -3883,8 +4077,33 @@ export class MatchEngine {
         ent.athlete.update(dt, sp.spot);
         continue;
       }
-      // Offending player / offside striker pleads toward the referee for first 2.15s!
-      if (ent.profile.id === sp.culpritId && sp.elapsed < (sp.kind === 'OFFSIDE' ? 1.30 : 2.15)) {
+      // Teammates protesting a card: walk up to the referee, arms out, then go back to their places.
+      if (sp.protesterIds?.includes(ent.profile.id) && sp.elapsed < PROTEST_SECONDS && ref) {
+        const fx = ent.position.x - ref.position.x;
+        const fz = ent.position.z - ref.position.z;
+        const fd = Math.hypot(fx, fz) || 1;
+        const tx = ref.position.x + (fx / fd) * 1.25;
+        const tz = ref.position.z + (fz / fd) * 1.25;
+        const dx = tx - ent.position.x;
+        const dz = tz - ent.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.25) {
+          const spd = Math.min(6.5, Math.max(2.2, dist * 2.5));
+          ent.position.x += (dx / dist) * Math.min(dist, spd * dt);
+          ent.position.z += (dz / dist) * Math.min(dist, spd * dt);
+          ent.athlete.root.position.copy(ent.position);
+          ent.athlete.setClip(spd > 5 ? 'Sprint' : 'Jog', 1.1, false);
+        } else {
+          ent.athlete.setClip('PlayerProtest', 1.0 + (ent.profile.id.length % 3) * 0.06, false);
+        }
+        ent.facingYaw = Math.atan2(ref.position.x - ent.position.x, ref.position.z - ent.position.z);
+        ent.athlete.root.rotation.y = ent.facingYaw;
+        ent.athlete.update(dt, ref.position);
+        continue;
+      }
+      // Offending player / offside striker pleads toward the referee (longer when he is shown a card)
+      const culpritProtest = sp.kind === 'OFFSIDE' ? 1.3 : sp.cardShown !== 'none' ? PROTEST_SECONDS : 2.15;
+      if (ent.profile.id === sp.culpritId && sp.elapsed < culpritProtest) {
         if (ref) {
           ent.facingYaw = Math.atan2(ref.position.x - ent.position.x, ref.position.z - ent.position.z);
           ent.athlete.root.rotation.y = ent.facingYaw;
@@ -3952,11 +4171,14 @@ export class MatchEngine {
           ent.athlete.root.rotation.y = ent.facingYaw;
           const settledClip: AnimClipName =
             tgt.clip || (ent.slot.role === 'GK' ? 'KeeperReady' : 'Idle');
-          ent.athlete.setClip(
-            settledClip,
-            sp.kind === 'PENALTY' && ent.slot.role === 'GK' ? 1.45 : 1.0,
-            false
-          );
+          // the throw-in taker is already playing ThrowIn: don't reset him to Idle every frame
+          if (!(ent.profile.id === sp.takerId && sp.strikeAnimStarted)) {
+            ent.athlete.setClip(
+              settledClip,
+              sp.kind === 'PENALTY' && ent.slot.role === 'GK' ? 1.45 : 1.0,
+              false
+            );
+          }
         }
       } else {
         ent.velocity.set(0, 0, 0);
@@ -4205,7 +4427,9 @@ export class MatchEngine {
       const isTr = (window as unknown as { __fpoLang?: string }).__fpoLang === 'tr';
       this.triggerOfficialsSignal(isTr ? '📢 GOL! SANTRA!' : '📢 GOAL!', ev.impactPos.x);
 
-      this.stadium.triggerGoalNetRipple(ev.impactPos.x < 0 ? 'left' : 'right', ev.impactPos);
+      this.kickoffAfterGoalSide = ev.scoringSide === 'home' ? 'away' : 'home';
+      // the ball carries on into the net (it bulges where the ball hits it: ball.onNetHit)
+      this.ball.netGoalSign = ev.impactPos.x < 0 ? -1 : 1;
       this.stadium.triggerCrowdEvent('GOAL', ev.scoringSide);
       this.sound.playWhistle('long');
       this.sound.triggerGoalRoar();

@@ -43,6 +43,15 @@ globs: "scripts/**, public/assets/**"
 - Kimlik yalnızca dosya bilgisinden alınır (Wikipedia ana görseli, oyuncunun Commons kategorisi, ad ve soyadı geçen dosya adı). Seçimden önce adaylar gözle kontrol edilir; yandan çekilmiş fotoğraflar reddedilir.
 - Wikimedia sık istek gönderilince 10 dakikaya kadar bekletir. Araç bu süreleri bekler ve API yanıtlarını önbellekte tutar.
 
+## Ek saçlar (`public/assets/models/hair_extra.glb`) — `scripts/hair/`
+
+- Üretim: `node scripts/hair/build_extra_hair.cjs`. Blender gerekmez; `pngjs` `scripts/facelm/node_modules` içinden alınır (`cd scripts/facelm && npm ci`).
+- Girdiler `assets_staging/` altındadır: `makehuman/{base.obj,targets/}` ve `hair_dl/n<nid>/` (MakeHuman topluluk saçları: `.mhclo`, `.obj`, diffuse `.png`). İndirme adresleri `hair_dl/assets.json` dizinindedir.
+- Script, `build_photoreal_athlete.py` gövde karışımını (etnik ve kas hedefleri, 1,80 m) tekrarlar. `soccer_athlete.glb` gövdesi değişirse buradaki karışım da aynı tutulur.
+- Doğrulama: `--check` sistem `long01` saçını oturtup GLB'deki `Hair_long` ile karşılaştırır; sapma ~0 mm olmalıdır.
+- Yeni saç: `HAIRS` listesine eklenir, oyundaki adı `Hair_<stil>` olur, `src/types/game.ts` → `hairStyle` ve `AthleteModelManager` stil eşlemesi güncellenir. Yalnızca CC0 / CC BY saçlar; kaynak ve yazar `public/assets/models/CREDITS.md`'ye yazılır. Üçgen bütçesi saç başına ~10k.
+- Oyun GLB'yi kafa kemiğine bağlar (`AthleteModelManager.loadExtraHair`); GLB bind pozundadır.
+
 ## Tezahürat kayıtları (`public/assets/audio/chants/`)
 
 - Yalnızca CC0, kamu malı, CC BY ve CC BY-SA kayıtlar. Her dosya `CREDITS.md`'de yazar, lisans ve kaynakla yer alır.

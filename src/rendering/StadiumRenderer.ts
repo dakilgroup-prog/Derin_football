@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { IS_LOW_QUALITY } from './quality';
+import { AD_BOARD_HEIGHT, PitchAdBoards } from './PitchAdBoards';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -21,6 +22,10 @@ interface GoalNetMesh {
   basePositions: Float32Array;
   impactPoint: THREE.Vector3 | null;
   impactTime: number;
+  /** direction the net is pushed (world = local, the net mesh is not rotated) */
+  impactDir: THREE.Vector3;
+  /** bulge depth in metres */
+  impactAmp: number;
 }
 
 type SeatTuple = [number, number, number, number, number, number]; // [x, y, z, yaw, tier, pose]
@@ -28,6 +33,7 @@ type SeatTuple = [number, number, number, number, number, number]; // [x, y, z, 
 export class StadiumRenderer {
   public scene: THREE.Scene;
   public camera: THREE.PerspectiveCamera;
+  private readonly ballNdc = new THREE.Vector3();
   public renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
   /** canvas resolution scale: up to 2x on desktop, at most 1x on phones (and lowered if frames are slow) */
@@ -88,6 +94,7 @@ export class StadiumRenderer {
   private pitchLedCanvas!: HTMLCanvasElement;
   private pitchLedTex!: THREE.CanvasTexture;
   private lastLedSignature = '';
+  private adBoards!: PitchAdBoards;
   private jumbotronGoalBanner = '';
   private jumbotronGoalExpires = 0;
 
@@ -285,6 +292,10 @@ export class StadiumRenderer {
     awaySecCol: string
   ): void {
     const sig = `${homeName}|${homeCode}|${homeCol}|${homeSecCol}|${awayName}|${awayCode}|${awayCol}|${awaySecCol}`;
+    this.adBoards?.setTeams(
+      { name: homeName, code: homeCode, color: homeCol, secondary: homeSecCol },
+      { name: awayName, code: awayCode, color: awayCol, secondary: awaySecCol }
+    );
     if (sig === this.lastLedSignature || !this.pitchLedCanvas) return;
     this.lastLedSignature = sig;
 
@@ -293,7 +304,7 @@ export class StadiumRenderer {
     const aUp = awayName.toUpperCase().slice(0, 20);
 
     const panels = [
-      { bg: '#070d1c', accent: homeCol, sec: homeSecCol, code: homeCode, text: `★ ${hUp} ARENA ★` },
+      { bg: '#070d1c', accent: homeCol, sec: homeSecCol, code: homeCode, text: `★ DERIN FIELD ★` },
       { bg: '#051c14', accent: '#38bdf8', sec: '#facc15', code: 'FPO', text: `${hUp}  VS  ${aUp}` },
       { bg: '#130b24', accent: awayCol, sec: awaySecCol, code: awayCode, text: `⚔ ${aUp} MATCHDAY ⚔` },
       { bg: '#091326', accent: homeCol, sec: awayCol, code: homeCode, text: `${hUp}  •  CHAMPIONS LIVE` },
@@ -821,7 +832,11 @@ export class StadiumRenderer {
           vec3 multiScaleLawn = baseSoccerGreen * bladeContrast;
           // darker green (x0.5: the pitch sits in the bright, compressed end of ACES tone mapping, so
           // smaller cuts barely show) so the white ball stands out; the chalk lines keep their white
-          diffuseColor.rgb = mix(multiScaleLawn * 0.5, diffuseColor.rgb, isChalk);
+          // A touch darker again and more saturated (vivid broadcast green rather than olive)
+          vec3 lawnTone = multiScaleLawn * 0.34;
+          float lawnLuma = dot(lawnTone, vec3(0.2126, 0.7152, 0.0722));
+          lawnTone = max(vec3(0.0), mix(vec3(lawnLuma), lawnTone, 1.45)) * vec3(0.86, 1.0, 0.92);
+          diffuseColor.rgb = mix(lawnTone, diffuseColor.rgb, isChalk);
           `
         );
     };
@@ -908,7 +923,7 @@ export class StadiumRenderer {
 
       const stripeIdx = Math.floor(((x + PITCH_LENGTH / 2) / PITCH_LENGTH) * 18);
       // grass blades follow the darker pitch green
-      color.setHSL(0.31, 0.52, (stripeIdx % 2 === 0 ? 0.19 : 0.155) + rand() * 0.035);
+      color.setHSL(0.315, 0.64, (stripeIdx % 2 === 0 ? 0.17 : 0.14) + rand() * 0.03);
       this.grassInstanced.setColorAt(i, color);
     }
     this.grassInstanced.instanceMatrix.needsUpdate = true;
@@ -1030,23 +1045,15 @@ export class StadiumRenderer {
       group.add(netMesh);
       this.scene.add(group);
 
-      // Corner Flags
-      for (const zSign of [-1, 1]) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 8), postMat);
-        pole.position.set(goalX, 0.75, zSign * (PITCH_WIDTH / 2));
-        const flag = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.38, 0.26),
-          new THREE.MeshStandardMaterial({ color: 0xf97316, side: THREE.DoubleSide })
-        );
-        flag.position.set(goalX + 0.19, 1.36, zSign * (PITCH_WIDTH / 2));
-        this.scene.add(pole, flag);
-      }
+      // (corner flags: buildWavingStadiumAndCornerFlags)
 
       return {
         mesh: netMesh,
         basePositions: new Float32Array(posAttr.array),
         impactPoint: null,
         impactTime: -10,
+        impactDir: new THREE.Vector3(side, 0, 0),
+        impactAmp: 0.3,
       };
     };
 
@@ -1056,11 +1063,22 @@ export class StadiumRenderer {
     };
   }
 
-  public triggerGoalNetRipple(side: 'left' | 'right', worldImpactPos: THREE.Vector3): void {
+  /**
+   * Bulges the net where the ball hit it, along `outward` (default: straight back), deeper for faster balls,
+   * then lets it swing back.
+   */
+  public triggerGoalNetRipple(
+    side: 'left' | 'right',
+    worldImpactPos: THREE.Vector3,
+    outward?: THREE.Vector3,
+    speed = 8
+  ): void {
     if (!this.goalNets) return;
     const net = this.goalNets[side];
     net.impactPoint = net.mesh.worldToLocal(worldImpactPos.clone());
     net.impactTime = this.grassUniformTime.value;
+    net.impactDir.copy(outward ?? new THREE.Vector3(side === 'left' ? -1 : 1, 0, 0));
+    net.impactAmp = Math.max(0.1, Math.min(0.55, speed * 0.035));
     this.crowdUniforms.uClapBurst.value = 1.0;
   }
 
@@ -1122,30 +1140,23 @@ export class StadiumRenderer {
   }
 
   private buildPitchSideFurniture(): void {
-    const adTex = this.pitchLedTex;
-    const adMat = new THREE.MeshStandardMaterial({
-      map: adTex,
-      emissive: 0xffffff,
-      emissiveMap: adTex,
-      emissiveIntensity: 0.82,
-      roughness: 0.25,
-    });
-
+    // Rotating LED advertising boards (DERIN FIELD + fictional sponsors), 1.25 m tall
+    this.adBoards = new PitchAdBoards();
+    const y = AD_BOARD_HEIGHT / 2;
     const bz = PITCH_WIDTH / 2 + 3.1;
     const bx = PITCH_LENGTH / 2 + 4.1;
     // Leave a clean 7.2m central walk-out opening on the North LED board directly in front of the Players' Tunnel!
     const halfSpan = (PITCH_LENGTH + 8.4 - 7.2) * 0.5;
-    const nbLeft = new THREE.Mesh(new THREE.BoxGeometry(halfSpan, 1.0, 0.22), adMat);
-    nbLeft.position.set(-(3.6 + halfSpan * 0.5), 0.5, -bz);
-    const nbRight = new THREE.Mesh(new THREE.BoxGeometry(halfSpan, 1.0, 0.22), adMat);
-    nbRight.position.set(3.6 + halfSpan * 0.5, 0.5, -bz);
-
-    const sb = new THREE.Mesh(new THREE.BoxGeometry(PITCH_LENGTH + 8.4, 1.0, 0.22), adMat);
-    sb.position.set(0, 0.5, bz + 1.5);
-    const wb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.0, PITCH_WIDTH + 6.4), adMat);
-    wb.position.set(-bx, 0.5, 0);
-    const eb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.0, PITCH_WIDTH + 6.4), adMat);
-    eb.position.set(bx, 0.5, 0);
+    const nbLeft = this.adBoards.createBoard(halfSpan, '+z');
+    nbLeft.position.set(-(3.6 + halfSpan * 0.5), y, -bz);
+    const nbRight = this.adBoards.createBoard(halfSpan, '+z');
+    nbRight.position.set(3.6 + halfSpan * 0.5, y, -bz);
+    const sb = this.adBoards.createBoard(PITCH_LENGTH + 8.4, '-z');
+    sb.position.set(0, y, bz + 1.5);
+    const wb = this.adBoards.createBoard(PITCH_WIDTH + 6.4, '+x');
+    wb.position.set(-bx, y, 0);
+    const eb = this.adBoards.createBoard(PITCH_WIDTH + 6.4, '-x');
+    eb.position.set(bx, y, 0);
     this.scene.add(nbLeft, nbRight, sb, wb, eb);
 
     // Dark rubberized technical walk-out mat leading from the North Players' Tunnel to the touchline (no bright blue/gold!)
@@ -1202,9 +1213,10 @@ export class StadiumRenderer {
   private buildWavingStadiumAndCornerFlags(): void {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.28 });
 
-    const makeFlagMat = (hex: number) => {
+    const makeFlagMat = (hex: number, map: THREE.Texture | null = null) => {
       const m = new THREE.MeshStandardMaterial({
         color: hex,
+        map,
         roughness: 0.55,
         side: THREE.DoubleSide,
       });
@@ -1227,20 +1239,49 @@ export class StadiumRenderer {
       return m;
     };
 
-    // 1. 4 Pitch Corner Kick Flags
-    const cornerPoleGeom = new THREE.CylinderGeometry(0.022, 0.022, 1.55, 8);
-    cornerPoleGeom.translate(0, 0.775, 0);
-    const cornerClothGeom = new THREE.PlaneGeometry(0.52, 0.36, 8, 3);
-    cornerClothGeom.translate(0.26, 1.35, 0);
-    const cornerFlagMat = makeFlagMat(0xf97316);
+    // 1. 4 corner flags: 1.8 m red/white striped poles, 0.62 x 0.46 m yellow DERIN FIELD flags
+    // (big enough to read from the broadcast camera; the old 4 cm grey pole was invisible there)
+    const stripeCanvas = document.createElement('canvas');
+    stripeCanvas.width = 8;
+    stripeCanvas.height = 64;
+    const sctx = stripeCanvas.getContext('2d')!;
+    for (let i = 0; i < 8; i++) {
+      sctx.fillStyle = i % 2 === 0 ? '#e11d48' : '#f8fafc';
+      sctx.fillRect(0, i * 8, 8, 8);
+    }
+    const stripeTex = new THREE.CanvasTexture(stripeCanvas);
+    stripeTex.colorSpace = THREE.SRGBColorSpace;
+    const cornerPoleMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.45 });
+    const cornerPoleGeom = new THREE.CylinderGeometry(0.035, 0.035, 1.8, 10);
+    cornerPoleGeom.translate(0, 0.9, 0);
+    const cornerClothGeom = new THREE.PlaneGeometry(0.62, 0.46, 8, 3);
+    cornerClothGeom.translate(0.31, 1.55, 0);
+
+    const flagCanvas = document.createElement('canvas');
+    flagCanvas.width = 128;
+    flagCanvas.height = 96;
+    const fctx = flagCanvas.getContext('2d')!;
+    fctx.fillStyle = '#ffd60a';
+    fctx.fillRect(0, 0, 128, 96);
+    const flagTex = new THREE.CanvasTexture(flagCanvas);
+    flagTex.colorSpace = THREE.SRGBColorSpace;
+    const logo = new Image();
+    logo.onload = () => {
+      fctx.drawImage(logo, 64 - 38, 48 - 38, 76, 76);
+      flagTex.needsUpdate = true;
+    };
+    logo.src = assetUrl('/assets/branding/derin_field_logo.svg');
+    const cornerFlagMat = makeFlagMat(0xffffff, flagTex);
 
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const pole = new THREE.Mesh(cornerPoleGeom, poleMat);
+        const pole = new THREE.Mesh(cornerPoleGeom, cornerPoleMat);
         pole.position.set(sx * (PITCH_LENGTH / 2), 0, sz * (PITCH_WIDTH / 2));
         pole.castShadow = true;
         const flag = new THREE.Mesh(cornerClothGeom, cornerFlagMat);
         flag.position.copy(pole.position);
+        // fly the flag away from the pitch so it is not hidden behind the pole
+        flag.rotation.y = sx > 0 ? 0 : Math.PI;
         this.scene.add(pole, flag);
       }
     }
@@ -2150,20 +2191,22 @@ export class StadiumRenderer {
         this.camLookTarget.set(lookX, 1.25, this.tvHeroPos.z * 0.65);
       } else if (this.tvCutKind === 'zoom_follow' && controlledPos) {
         // Midfield optical zoom onto active player & ball
-        const focusX = controlledPos.x * 0.65 + ballPos.x * 0.35;
-        const focusZ = controlledPos.z * 0.65 + ballPos.z * 0.35;
+        // weighted to the ball: at 25° FOV a 0.65 player weight let the ball leave the frame
+        const focusX = controlledPos.x * 0.35 + ballPos.x * 0.65;
+        const focusZ = controlledPos.z * 0.35 + ballPos.z * 0.65;
         this.camPosTarget.set(focusX * 0.80, 14.2, 28.0 + focusZ * 0.42);
         this.camLookTarget.set(focusX, 1.08, focusZ);
       } else {
         // Symmetric Dual-Goal Framing: centers frustum across [ballPos <-> nearGoalX + net] & pulls Z toward goal mouth (z = 0)!
         const midBallX = ballPos.x * 0.94;
-        const midBallZ = ballPos.z * 0.58;
+        // the near touchline (+z) is under the camera: look further toward it or the ball drops out of the bottom
+        const midBallZ = ballPos.z * (ballPos.z > 0 ? 0.8 : 0.58);
         const goalMidX = THREE.MathUtils.clamp(
           (ballPos.x + nearGoalX + goalSign * 2.2) * 0.5,
           -47.5,
           47.5
         );
-        const goalMidZ = ballPos.z * 0.28;
+        const goalMidZ = ballPos.z * (ballPos.z > 0 ? 0.5 : 0.28);
 
         const lookX = THREE.MathUtils.lerp(midBallX, goalMidX, goalProx);
         const lookZ = THREE.MathUtils.lerp(midBallZ, goalMidZ, goalProx);
@@ -2205,10 +2248,26 @@ export class StadiumRenderer {
       );
     }
 
+    // Safety net: whatever the shot, the ball stays in frame. Near the edge the aim is pulled toward the ball
+    // (and a telephoto follow cut is dropped); well outside it the aim catches up faster.
+    let ballEdge = 0;
+    if (mode !== 'closeup') {
+      this.ballNdc.copy(ballPos).project(this.camera);
+      ballEdge = this.ballNdc.z > 1 ? 2 : Math.max(Math.abs(this.ballNdc.x), Math.abs(this.ballNdc.y));
+      if (ballEdge > 0.7) {
+        if (this.tvCutKind === 'zoom_follow') {
+          this.tvCutKind = 'wide';
+          this.tvCutTimer = 0;
+          this.tvNextAutoFollowCooldown = 6.0;
+        }
+        this.camLookTarget.lerp(ballPos, 0.6 * Math.min(1, (ballEdge - 0.7) / 0.25));
+      }
+    }
+
     const lerpRate = mode === 'closeup' ? 11.0 : 7.2;
     const lerpFactor = 1 - Math.exp(-lerpRate * dt);
     this.camera.position.lerp(this.camPosTarget, lerpFactor);
-    this.currentLook.lerp(this.camLookTarget, Math.min(1, lerpFactor * 1.25));
+    this.currentLook.lerp(this.camLookTarget, Math.min(1, lerpFactor * (ballEdge > 0.85 ? 2.5 : 1.25)));
     this.camera.lookAt(this.currentLook);
   }
 
@@ -2308,6 +2367,7 @@ export class StadiumRenderer {
   public updateAndRender(dt: number, ballPos: THREE.Vector3): void {
     this.grassUniformTime.value += dt;
     this.grassBallPos.value.copy(ballPos);
+    this.adBoards?.update(dt);
 
     // Smoothly decay transient cheer, clap & reaction envelopes
     this.crowdUniforms.uHomeCheer.value = Math.max(0, this.crowdUniforms.uHomeCheer.value - dt * 0.20);
@@ -2347,18 +2407,21 @@ export class StadiumRenderer {
           net.impactPoint = null;
           continue;
         }
-        const decay = Math.exp(-elapsed * 3.2);
-        const wave = Math.sin(elapsed * 22) * decay;
+        // fast bulge out (first ~0.1 s), then a damped swing back
+        const attack = Math.min(1, elapsed / 0.09);
+        const wave = attack * Math.exp(-elapsed * 2.6) * Math.cos(Math.max(0, elapsed - 0.09) * 11);
+        const dir = net.impactDir;
         const arr = posAttr.array as Float32Array;
         for (let i = 0; i < arr.length; i += 3) {
           const bx = net.basePositions[i];
           const by = net.basePositions[i + 1];
           const bz = net.basePositions[i + 2];
           const d = Math.hypot(bx - net.impactPoint.x, by - net.impactPoint.y, bz - net.impactPoint.z);
-          const push = Math.max(0, 1 - d / 2.6) * 0.42 * wave;
-          arr[i] = bx + (side === 'left' ? -push : push);
-          arr[i + 1] = by + push * 0.18;
-          arr[i + 2] = bz + Math.sin(d * 3) * push * 0.25;
+          const f = Math.max(0, 1 - d / 1.9);
+          const push = f * f * net.impactAmp * wave;
+          arr[i] = bx + dir.x * push;
+          arr[i + 1] = by + dir.y * push;
+          arr[i + 2] = bz + dir.z * push;
         }
         posAttr.needsUpdate = true;
       }

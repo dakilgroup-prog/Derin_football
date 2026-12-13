@@ -61,6 +61,8 @@ export interface SpawnedAthlete {
   setAirborneOffset: (yOffsetMeters: number) => void;
   setBallCarrierNameVisible: (visible: boolean, camera?: THREE.Camera) => void;
   setRefereeCard?: (card: 'none' | 'yellow' | 'red') => void;
+  /** Face expression targets 0..1 (eased): smile and raised brows. Blinking runs on its own. */
+  setFaceExpression?: (smile: number, brow: number) => void;
   update: (dt: number, lookTargetWorld?: THREE.Vector3 | null) => void;
   showSpeechBubble: (text: string, durationSec?: number) => void;
   dispose: () => void;
@@ -72,6 +74,120 @@ export interface SpawnedAthlete {
  * bone texture every frame (about ten per player). Meshes driven by the same cloned
  * bones with the same inverse bind matrices are pointed at one Skeleton instead.
  */
+// ---- Face expression morphs (built at load time; the GLB only has Mouth_Open) ----------------------------
+// Measured on soccer_athlete.glb in its bind space (metres, Y up, face toward +Z): the eye meshes are ellipsoids
+// centred at x ±0.0302, y 1.6888, z 0.1357 with radii 0.0152 / 0.0144 / 0.0125; the teeth span x ±0.0315,
+// y 1.585-1.636; the eyebrow meshes lie at y 1.694-1.707.
+const EYE_C = { x: 0.0302, y: 1.6888, z: 0.1357 };
+const EYE_R = { x: 0.0152, y: 0.0144, z: 0.0125 };
+
+function smoothFall(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+/** Upper lid slides down over the eyeball (staying on its surface), the lower lid comes up a little. */
+function blinkDelta(x: number, y: number, z: number, out: THREE.Vector3): void {
+  out.set(0, 0, 0);
+  const ex = Math.sign(x) * EYE_C.x;
+  if (x === 0) return;
+  const u = (x - ex) / (EYE_R.x * 1.35);
+  if (Math.abs(u) >= 1 || z < EYE_C.z - 0.004) return;
+  const wx = Math.pow(1 - u * u, 0.75);
+  const closeY = EYE_C.y - 0.25 * EYE_R.y;
+  // height of the lid margin above the closing line at this x (the eye opening is an ellipse)
+  const marginH = 0.25 * EYE_R.y + 0.72 * EYE_R.y * Math.sqrt(Math.max(0, 1 - u * u));
+  const lift = y - closeY;
+  let dy = 0;
+  if (lift >= 0) {
+    if (lift > marginH + 0.75 * EYE_R.y) return;
+    // margin and the lid just above it come all the way down; the fold toward the brow follows less
+    const follow = 1 - smoothFall((lift - marginH) / (0.75 * EYE_R.y));
+    dy = -marginH * wx * follow;
+    if (lift < marginH) dy = -lift * wx; // inner lid rim: onto the closing line
+  } else {
+    const below = -lift;
+    const lowH = 0.62 * EYE_R.y * Math.sqrt(Math.max(0, 1 - u * u));
+    if (below > lowH + 0.6 * EYE_R.y) return;
+    const follow = 1 - smoothFall((below - lowH) / (0.6 * EYE_R.y));
+    dy = Math.min(below, 0.35 * lowH) * wx * follow;
+  }
+  const ny = y + dy;
+  // keep the moved skin outside the eyeball (ellipsoid + 1.2 mm) so the eye does not poke through the lid
+  const rx = EYE_R.x + 0.0012, ry = EYE_R.y + 0.0012, rz = EYE_R.z + 0.0016;
+  const qx = (x - ex) / rx, qy = (ny - EYE_C.y) / ry;
+  const inside = 1 - qx * qx - qy * qy;
+  let nz = z;
+  if (inside > 0) {
+    const surfZ = EYE_C.z + rz * Math.sqrt(inside);
+    if (nz < surfZ) nz = surfZ;
+  }
+  out.set(0, dy, nz - z);
+}
+
+/** Mouth corners up and out, cheeks lifted a little. */
+function smileDelta(x: number, y: number, z: number, out: THREE.Vector3): void {
+  out.set(0, 0, 0);
+  if (z < 0.1 || y < 1.56 || y > 1.67) return;
+  const side = Math.sign(x) || 1;
+  const cx = side * 0.0235, cy = 1.607;
+  const g = Math.exp(-(((x - cx) ** 2) + ((y - cy) ** 2) * 1.6) / (2 * 0.0095 ** 2));
+  const cheek = Math.exp(-(((x - side * 0.036) ** 2) + ((y - 1.632) ** 2)) / (2 * 0.013 ** 2));
+  out.set(side * 0.0055 * g, 0.0075 * g + 0.003 * cheek, -0.0025 * g + 0.0015 * cheek);
+}
+
+/** Brows (skin and eyebrow mesh) raised. */
+function browDelta(x: number, y: number, z: number, out: THREE.Vector3): void {
+  out.set(0, 0, 0);
+  if (z < 0.11 || y < 1.69 || y > 1.75) return;
+  const cx = (Math.sign(x) || 1) * 0.034;
+  const g = Math.exp(-(((x - cx) ** 2) / (2 * 0.02 ** 2) + ((y - 1.703) ** 2) / (2 * 0.009 ** 2)));
+  out.set(0, 0.0045 * g, 0.0008 * g);
+}
+
+function addMorphTarget(
+  mesh: THREE.Mesh,
+  name: string,
+  delta: (x: number, y: number, z: number, out: THREE.Vector3) => void
+): void {
+  const geo = mesh.geometry;
+  const pos = geo.getAttribute('position');
+  const arr = new Float32Array(pos.count * 3);
+  const d = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    delta(pos.getX(i), pos.getY(i), pos.getZ(i), d);
+    arr[i * 3] = d.x;
+    arr[i * 3 + 1] = d.y;
+    arr[i * 3 + 2] = d.z;
+  }
+  geo.morphAttributes.position ??= [];
+  const index = geo.morphAttributes.position.length;
+  const attr = new THREE.BufferAttribute(arr, 3);
+  attr.name = name;
+  geo.morphAttributes.position.push(attr);
+  if (geo.morphAttributes.normal) geo.morphAttributes.normal.push(new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+  geo.morphTargetsRelative = true;
+  mesh.morphTargetDictionary ??= {};
+  mesh.morphTargetDictionary[name] = index;
+  mesh.morphTargetInfluences ??= [];
+  while (mesh.morphTargetInfluences.length <= index) mesh.morphTargetInfluences.push(0);
+}
+
+/** Adds Blink, Smile and BrowUp to the body skin and BrowUp to the eyebrow mesh of the base scene (before cloning). */
+function addFaceExpressionMorphs(scene: THREE.Object3D): void {
+  scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.name.includes('BodySkin')) {
+      addMorphTarget(mesh, 'Blink', blinkDelta);
+      addMorphTarget(mesh, 'Smile', smileDelta);
+      addMorphTarget(mesh, 'BrowUp', browDelta);
+    } else if (mesh.name.includes('Eyebrows')) {
+      addMorphTarget(mesh, 'BrowUp', browDelta);
+    }
+  });
+}
+
 function shareClonedSkeletons(root: THREE.Object3D): void {
   const shared: THREE.Skeleton[] = [];
   root.traverse((obj) => {
@@ -97,6 +213,10 @@ export class AthleteModelManager {
 
   private skinTextures = new Map<string, THREE.Texture>();
   private eyeTextures = new Map<string, THREE.Texture>();
+  /** Mean linear colour of each hair/eyebrow texture (keyed by material name), to tint hair to its true colour. */
+  private hairTextureMean = new Map<string, THREE.Color>();
+  /** Extra hairstyles (hair_extra.glb), geometry already in head-bone space; attached to the head bone per player. */
+  private extraHair = new Map<string, { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial }>();
   private skinPoreNormal: THREE.Texture | null = null;
   private fabricNormal: THREE.Texture | null = null;
   private fabricRough: THREE.Texture | null = null;
@@ -180,6 +300,8 @@ export class AthleteModelManager {
       ]);
 
       this.baseScene = gltf.scene;
+      addFaceExpressionMorphs(gltf.scene);
+      await this.loadExtraHair(gltf.scene);
       this.skinPoreNormal = poreNorm;
       this.fabricNormal = fabNorm;
       this.fabricRough = fabRough;
@@ -721,14 +843,103 @@ export class AthleteModelManager {
     return 'skin_light_1.jpg';
   }
 
+  /** Hair / eyebrow material tinted to the player's hair colour (shared by the GLB hairs and hair_extra.glb). */
+  private makeHairMaterial(src: THREE.MeshStandardMaterial, hairHex: string): THREE.MeshStandardMaterial {
+    const baseMat = src.clone();
+    // The strand textures are dark brown (mean ~5-30 % grey), so a plain tint turned blond and red hair
+    // brown. Divide by the texture's mean colour: the hair's average then matches the player's hair colour
+    // (x0.75: strands shade each other, so real hair reads darker than its colour swatch).
+    const tint = new THREE.Color(hairHex);
+    const mean = this.textureMeanColor(baseMat);
+    if (mean) {
+      tint.setRGB(
+        Math.min(40, (0.75 * tint.r) / mean.r),
+        Math.min(40, (0.75 * tint.g) / mean.g),
+        Math.min(40, (0.75 * tint.b) / mean.b)
+      );
+    }
+    baseMat.color.copy(tint);
+    baseMat.roughness = 0.65;
+    baseMat.alphaTest = 0.22;
+    baseMat.transparent = true;
+    baseMat.side = THREE.DoubleSide;
+    return baseMat;
+  }
+
+  /** Mean linear RGB of a material's colour map over its opaque texels (cached per material name). */
+  private textureMeanColor(mat: THREE.MeshStandardMaterial): THREE.Color | null {
+    const cached = this.hairTextureMean.get(mat.name);
+    if (cached) return cached;
+    const img = mat.map?.image as CanvasImageSource | undefined;
+    if (!img || typeof document === 'undefined') return null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d', { willReadFrequently: true })!;
+      x.drawImage(img, 0, 0, 64, 64);
+      const d = x.getImageData(0, 0, 64, 64).data;
+      const toLin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue; // strands only, not the alpha-cut gaps
+        r += toLin(d[i]); g += toLin(d[i + 1]); b += toLin(d[i + 2]); n++;
+      }
+      if (n < 16) return null;
+      const floor = 0.002;
+      // half-desaturated: fully cancelling the strands' warm cast pushed blond towards green
+      const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / n;
+      const half = (c: number) => Math.max(floor, 0.5 * luma + 0.5 * (c / n));
+      const mean = new THREE.Color().setRGB(half(r), half(g), half(b));
+      this.hairTextureMean.set(mat.name, mean);
+      return mean;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * hair_extra.glb (scripts/hair/build_extra_hair.cjs) holds more MakeHuman hairs fitted in the same bind space as the
+   * GLB. The built-in hairs are skinned 100 % to the head, i.e. world = head.matrixWorld * boneInverse * bindMatrix * v,
+   * so baking boneInverse * bindMatrix into the geometry lets an extra hair simply ride on the head bone.
+   */
+  private async loadExtraHair(baseScene: THREE.Object3D): Promise<void> {
+    let headLocal: THREE.Matrix4 | null = null;
+    baseScene.traverse((o) => {
+      const sm = o as THREE.SkinnedMesh;
+      if (headLocal || !sm.isSkinnedMesh || !sm.name.startsWith('Hair_')) return;
+      const i = sm.skeleton.bones.findIndex((b) => b.name === 'mixamorigHead');
+      if (i >= 0) headLocal = sm.skeleton.boneInverses[i].clone().multiply(sm.bindMatrix);
+    });
+    if (!headLocal) return;
+    try {
+      const gltf = await this.loader.loadAsync(assetUrl('/assets/models/hair_extra.glb'));
+      gltf.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const geometry = mesh.geometry.clone();
+        geometry.applyMatrix4(headLocal!);
+        geometry.computeVertexNormals();
+        geometry.computeBoundingSphere();
+        this.extraHair.set(mesh.name, { geometry, material: mesh.material as THREE.MeshStandardMaterial });
+      });
+    } catch {
+      // optional asset: players with these styles fall back to no extra hair mesh
+    }
+  }
+
   public spawnAthlete(player: PlayerProfile, team: TeamConfig, isGK: boolean): SpawnedAthlete {
     const root = new THREE.Group();
     let model: THREE.Object3D;
     let mixer: THREE.AnimationMixer | null = null;
     const actions: Partial<Record<AnimClipName, THREE.AnimationAction>> = {};
     let headBone: THREE.Bone | null = null;
+    let neckBone: THREE.Bone | null = null;
     let skinMeshWithMorphs: THREE.Mesh | null = null;
     let mouthMorphIndex = -1;
+    let blinkIndex = -1;
+    let smileIndex = -1;
+    let browIndex = -1;
+    let browMesh: THREE.Mesh | null = null;
 
     const uni = team.uniformId ? getUniformById(team.uniformId) : null;
     const kitPrimary = isGK ? (uni?.gkColor || team.gkColor) : (uni?.primaryColor || team.primaryColor);
@@ -768,14 +979,23 @@ export class AthleteModelManager {
         : player.appearance.hairStyle === 'buzz'
         ? 'Hair_fade'
         : `Hair_${player.appearance.hairStyle}`;
+    // Extra styles live in hair_extra.glb; if it failed to load, fall back to the closest built-in hair
+    const extraHair = this.extraHair.get(desiredHairMeshName) || null;
+    const builtInHairName =
+      extraHair || !(desiredHairMeshName === 'Hair_bun' || desiredHairMeshName === 'Hair_ponytail')
+        ? desiredHairMeshName
+        : 'Hair_short';
 
     if (this.baseScene) {
       model = SkeletonUtils.clone(this.baseScene);
       shareClonedSkeletons(model);
       model.traverse((child) => {
         if ((child as THREE.Bone).isBone) {
-          if (child.name === 'mixamorig:Head' || child.name === 'Head') {
+          // GLTFLoader strips ':' from node names ('mixamorig:Head' -> 'mixamorigHead')
+          if (child.name === 'mixamorigHead' || child.name === 'mixamorig:Head' || child.name === 'Head') {
             headBone = child as THREE.Bone;
+          } else if (child.name === 'mixamorigNeck' || child.name === 'mixamorig:Neck' || child.name === 'Neck') {
+            neckBone = child as THREE.Bone;
           }
         }
 
@@ -797,21 +1017,25 @@ export class AthleteModelManager {
 
           // Toggle 3D hairstyle meshes
           if (mesh.name.startsWith('Hair_')) {
-            const match = mesh.name.startsWith(desiredHairMeshName);
+            const match = mesh.name.startsWith(builtInHairName);
             mesh.visible = match;
             if (!match) return;
           }
 
           // Apply Craniofacial Morph Targets & cache Mouth_Open index for live TTS lip-sync!
-          if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+          if (mesh.name.includes('Eyebrows') && mesh.morphTargetDictionary?.BrowUp !== undefined) {
+            browMesh = mesh;
+          }
+          if (mesh.name.includes('BodySkin') && mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
             skinMeshWithMorphs = mesh;
             const dict = mesh.morphTargetDictionary;
-            const fm = player.appearance.faceMorphs;
-            if (fm) {
-              if (dict.Face_African !== undefined) mesh.morphTargetInfluences[dict.Face_African] = fm.african;
-              if (dict.Face_Asian !== undefined) mesh.morphTargetInfluences[dict.Face_Asian] = fm.asian;
-              if (dict.Face_Mature !== undefined) mesh.morphTargetInfluences[dict.Face_Mature] = fm.mature;
-            }
+            blinkIndex = dict.Blink ?? -1;
+            smileIndex = dict.Smile ?? -1;
+            browIndex = dict.BrowUp ?? -1;
+            // Face_African / Face_Asian / Face_Mature are not used: measured on the GLB they do not reshape the face,
+            // they shift the whole face region up or down (+5.6 / -10.4 / -2.5 cm at the eyes and mouth) while the
+            // separate eye, eyebrow and teeth meshes stay put, so eyes showed on the cheeks and teeth under the chin.
+            // Faces get their look from the photo projection and the skin texture instead.
             if (dict.Mouth_Open !== undefined) {
               mouthMorphIndex = dict.Mouth_Open;
             }
@@ -850,15 +1074,7 @@ export class AthleteModelManager {
               envMapIntensity: 1.45,
             });
           } else if (origName.includes('Mat_Hair') || mesh.name.startsWith('Hair_') || origName.includes('Eyebrows')) {
-            const baseMat = (mesh.material as THREE.MeshStandardMaterial).clone();
-            // Tint photographic hair strands cleanly
-            const tint = new THREE.Color(player.appearance.hairColorHex).lerp(new THREE.Color('#ffffff'), 0.22);
-            baseMat.color.copy(tint);
-            baseMat.roughness = 0.65;
-            baseMat.alphaTest = 0.22;
-            baseMat.transparent = true;
-            baseMat.side = THREE.DoubleSide;
-            mesh.material = baseMat;
+            mesh.material = this.makeHairMaterial(mesh.material as THREE.MeshStandardMaterial, player.appearance.hairColorHex);
           } else if (origName.includes('Mat_Jersey') || mesh.name.includes('Jersey')) {
             mesh.material = new THREE.MeshPhysicalMaterial({
               map: jerseyTex,
@@ -980,6 +1196,13 @@ export class AthleteModelManager {
           m.needsUpdate = true;
         }
       });
+    }
+    const hairHead = headBone as THREE.Bone | null;
+    if (extraHair && hairHead) {
+      const hairMesh = new THREE.Mesh(extraHair.geometry, this.makeHairMaterial(extraHair.material, player.appearance.hairColorHex));
+      hairMesh.name = desiredHairMeshName;
+      hairMesh.castShadow = !IS_LOW_QUALITY;
+      hairHead.add(hairMesh);
     }
     root.add(model);
 
@@ -1118,6 +1341,17 @@ export class AthleteModelManager {
 
     let speechTimer = 0;
     let lipSyncClock = 0;
+    // face: blinks every 2-6 s; smile / brow ease toward targets set by setFaceExpression
+    let blinkWait = 1 + Math.random() * 4;
+    let blinkT = -1;
+    let smileNow = 0;
+    let browNow = 0;
+    let smileTarget = 0;
+    let browTarget = 0;
+    const setFaceExpression = (smile: number, brow: number) => {
+      smileTarget = Math.max(0, Math.min(1, smile));
+      browTarget = Math.max(0, Math.min(1, brow));
+    };
     let oneShotReturnTimer = 0;
 
     // Deterministic per-clip blend weights (avoids Three.js crossFadeTo _weightInterpolant bug that freezes players!)
@@ -1260,6 +1494,31 @@ export class AthleteModelManager {
     };
 
     const tempLocalTarget = new THREE.Vector3();
+    const lookQuat = new THREE.Quaternion();
+    const lookCorr = new THREE.Quaternion();
+    const lookNeck = new THREE.Quaternion();
+    const lookParent = new THREE.Quaternion();
+    const lookTmp = new THREE.Quaternion();
+    const lookFwd = new THREE.Vector3();
+    const lookDir = new THREE.Vector3();
+    const IDENTITY_Q = new THREE.Quaternion();
+    // face centre in root space (heads sit lower in the crouched ready stances; this is close enough for aiming)
+    const headHeight = 1.5 * (player.appearance.heightCm / 180.0);
+    let lookYaw = 0;
+    let lookPitch = 0;
+    let lookWeight = 0;
+    /** Orientation of a bone in root space, from the local rotations up the chain (scales ignored). */
+    const chainQuat = (obj: THREE.Object3D | null, out: THREE.Quaternion): THREE.Quaternion => {
+      out.identity();
+      for (let o = obj; o && o !== root; o = o.parent) out.premultiply(o.quaternion);
+      return out;
+    };
+    /** Rotate a bone by q, given in root space: local' = (P^-1 q P) local, P = parent orientation in root space. */
+    const rotateBoneInRootSpace = (bone: THREE.Bone, q: THREE.Quaternion) => {
+      chainQuat(bone.parent, lookParent);
+      lookTmp.copy(lookParent).invert().multiply(q).multiply(lookParent);
+      bone.quaternion.premultiply(lookTmp);
+    };
 
     const update = (dt: number, lookTargetWorld?: THREE.Vector3 | null) => {
       if (mixer) {
@@ -1300,13 +1559,64 @@ export class AthleteModelManager {
         }
       }
 
-      // Natural head-tracking IK toward the soccer ball or camera/coach
-      if (headBone && lookTargetWorld) {
-        tempLocalTarget.copy(lookTargetWorld);
-        root.worldToLocal(tempLocalTarget);
-        const yaw = Math.atan2(tempLocalTarget.x, tempLocalTarget.z);
-        const clampedYaw = Math.max(-0.58, Math.min(0.58, yaw));
-        headBone.rotation.y += (clampedYaw - headBone.rotation.y) * Math.min(1, dt * 7);
+      // Head tracking toward the ball (or the camera in the inspector), applied over the animated pose:
+      // the head's animated facing is measured and turned toward the target, the neck takes 40 % of it.
+      if (headBone && mixer) {
+        let wantWeight = 0;
+        if (lookTargetWorld) {
+          tempLocalTarget.copy(lookTargetWorld);
+          root.worldToLocal(tempLocalTarget);
+          tempLocalTarget.y -= headHeight;
+          const yaw = Math.atan2(tempLocalTarget.x, tempLocalTarget.z);
+          // a target behind the player is not followed (avoids snapping from one shoulder to the other)
+          if (Math.abs(yaw) < 2.0) {
+            wantWeight = 1;
+            const flat = Math.hypot(tempLocalTarget.x, tempLocalTarget.z);
+            const pitch = Math.atan2(tempLocalTarget.y, Math.max(0.05, flat));
+            const k = Math.min(1, dt * 6);
+            lookYaw += (Math.max(-1.0, Math.min(1.0, yaw)) - lookYaw) * k;
+            lookPitch += (Math.max(-0.6, Math.min(0.35, pitch)) - lookPitch) * k;
+          }
+        }
+        lookWeight += (wantWeight - lookWeight) * Math.min(1, dt * 4);
+        if (lookWeight > 0.01) {
+          lookFwd.set(0, 0, 1).applyQuaternion(chainQuat(headBone, lookQuat));
+          const cp = Math.cos(lookPitch);
+          lookDir.set(Math.sin(lookYaw) * cp, Math.sin(lookPitch), Math.cos(lookYaw) * cp);
+          // (slerpQuaternions copies its first argument into the target first, so it must not also be the second)
+          lookTmp.setFromUnitVectors(lookFwd, lookDir);
+          lookCorr.slerpQuaternions(IDENTITY_Q, lookTmp, lookWeight);
+          if (neckBone) {
+            lookNeck.slerpQuaternions(IDENTITY_Q, lookCorr, 0.4);
+            rotateBoneInRootSpace(neckBone, lookNeck);
+            lookCorr.multiply(lookNeck.invert()); // the head turns with the neck; it takes the remainder
+          }
+          rotateBoneInRootSpace(headBone, lookCorr);
+        }
+      }
+
+      // Blink + expression morphs (only on the body skin / eyebrows of this player)
+      const infl = skinMeshWithMorphs?.morphTargetInfluences;
+      if (infl && blinkIndex >= 0) {
+        if (blinkT < 0) {
+          blinkWait -= dt;
+          if (blinkWait <= 0) blinkT = 0;
+        } else {
+          blinkT += dt;
+          const BLINK = 0.17;
+          infl[blinkIndex] = blinkT < BLINK ? Math.sin((blinkT / BLINK) * Math.PI) : 0;
+          if (blinkT >= BLINK) {
+            blinkT = -1;
+            blinkWait = Math.random() < 0.15 ? 0.25 : 2 + Math.random() * 4; // now and then a double blink
+          }
+        }
+        const ek = Math.min(1, dt * 5);
+        smileNow += (smileTarget - smileNow) * ek;
+        browNow += (browTarget - browNow) * ek;
+        if (smileIndex >= 0) infl[smileIndex] = smileNow < 0.005 ? 0 : smileNow;
+        if (browIndex >= 0) infl[browIndex] = browNow < 0.005 ? 0 : browNow;
+        const bm = browMesh as THREE.Mesh | null;
+        if (bm?.morphTargetInfluences) bm.morphTargetInfluences[0] = infl[browIndex] ?? 0;
       }
 
       // Live TTS Voice Lip-Sync on Mouth_Open morph target!
@@ -1358,6 +1668,7 @@ export class AthleteModelManager {
       setBallCarrierNameVisible,
       update,
       showSpeechBubble,
+      setFaceExpression,
       dispose,
     };
   }
@@ -1458,9 +1769,9 @@ export class AthleteModelManager {
     let leftHandBone: THREE.Bone | null = null;
     spawned.model.traverse((ch) => {
       if ((ch as THREE.Bone).isBone) {
-        if (ch.name === 'mixamorig:RightHand' || ch.name === 'RightHand') {
+        if (ch.name === 'mixamorigRightHand' || ch.name === 'mixamorig:RightHand' || ch.name === 'RightHand') {
           rightHandBone = ch as THREE.Bone;
-        } else if (ch.name === 'mixamorig:LeftHand' || ch.name === 'LeftHand') {
+        } else if (ch.name === 'mixamorigLeftHand' || ch.name === 'mixamorig:LeftHand' || ch.name === 'LeftHand') {
           leftHandBone = ch as THREE.Bone;
         }
       }
@@ -1516,10 +1827,12 @@ export class AthleteModelManager {
     if ((role === 'AR1' || role === 'AR2') && rightHandBone) {
       const flagGroup = new THREE.Group();
       const stick = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, 0.54, 6),
+        new THREE.CylinderGeometry(0.014, 0.014, 0.62, 6),
         new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 })
       );
-      stick.position.y = 0.22;
+      // Hand bone axes (measured): +Y runs along the fingers, +Z points to the front of the body.
+      // The stick follows the fingers; the cloth hangs at its tip, facing forward so the pitch cameras see it.
+      stick.position.y = 0.26;
       flagGroup.add(stick);
 
       const fc = document.createElement('canvas');
@@ -1535,12 +1848,11 @@ export class AthleteModelManager {
       fTex.colorSpace = THREE.SRGBColorSpace;
 
       const cloth = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.34, 0.26),
+        new THREE.PlaneGeometry(0.44, 0.34),
         new THREE.MeshStandardMaterial({ map: fTex, side: THREE.DoubleSide, roughness: 0.6 })
       );
-      cloth.position.set(0.17, 0.35, 0);
+      cloth.position.set(0.22, 0.4, 0);
       flagGroup.add(cloth);
-      flagGroup.rotation.x = Math.PI / 2;
       (rightHandBone as THREE.Bone).add(flagGroup);
     }
 

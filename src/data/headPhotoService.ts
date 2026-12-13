@@ -76,6 +76,7 @@ try {
 }
 
 export function getCachedWikiHeadPhoto(playerId: string): string | undefined {
+  if (NO_FREE_HEAD_PHOTO.has(playerId)) return undefined; // an older live-fetched URL may still be in localStorage
   return getLocalPlayerHeadPhotoUrl(playerId) || memoryPhotoCache.get(playerId);
 }
 

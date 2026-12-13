@@ -26,6 +26,8 @@ export interface TransferStudioCallbacks {
   onStateChanged: () => void;
   onTeamNamesUpdated?: () => void;
   onStartMatchWithSquad: () => void;
+  /** Training mode with the same squad (DERIN FIELD). */
+  onStartTraining?: () => void;
 }
 
 type CategoryFilter = 'ALL' | PlayerRoleCategory;
@@ -347,6 +349,7 @@ export class TransferAndUniformStudio {
           <div class="tf-actions-block">
             <button id="tf-auto-fill" class="btn-secondary" title="Auto-fill remaining spots up to 20 players within $1 Billion">✨ Auto-Fill 20</button>
             <button id="tf-clear-all" class="btn-secondary" title="Release all players and restore full $1 Billion">🗑️ Clear</button>
+            <button id="tf-start-training" class="btn-secondary btn-training" title="Antrenman: oyuncuları sesle çağırıp konuş / Training: call players by voice and talk to them">🏃 ANTRENMAN / TRAINING</button>
             <button id="tf-start-match" class="btn-play-now">⚽ PLAY MATCH (${selectedPlayersOrdered.length}/${REQUIRED_SQUAD_SIZE})</button>
           </div>
         </div>
@@ -1049,8 +1052,8 @@ export class TransferAndUniformStudio {
       this.render(container);
     });
 
-    // Play Match
-    container.querySelector('#tf-start-match')?.addEventListener('click', () => {
+    // Play Match / Training: both need a complete squad with a keeper
+    const prepareSquad = () => {
       this.replacingPlayerId = null;
       const hasGk = this.state.selectedSquadIds.some(
         (id) => playerById.get(id)?.primaryPosition === 'GK'
@@ -1068,7 +1071,14 @@ export class TransferAndUniformStudio {
         const sqSet = new Set(this.state.selectedSquadIds);
         this.state.first11Ids = this.state.teams[0].starterIds.filter((id) => sqSet.has(id)).slice(0, 11);
       }
+    };
+    container.querySelector('#tf-start-match')?.addEventListener('click', () => {
+      prepareSquad();
       this.callbacks.onStartMatchWithSquad();
+    });
+    container.querySelector('#tf-start-training')?.addEventListener('click', () => {
+      prepareSquad();
+      this.callbacks.onStartTraining?.();
     });
 
     // Mount Live 3D Mapped Player Preview

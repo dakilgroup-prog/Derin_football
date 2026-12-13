@@ -34,6 +34,15 @@ export class BallPhysics {
 
   private onPostHit?: () => void;
 
+  /**
+   * After a goal the ball keeps flying inside that goal (+1 / -1 = end of the pitch) and the net catches it;
+   * no boundary events are raised. 0 = normal play. resetAt() clears it.
+   */
+  public netGoalSign: -1 | 0 | 1 = 0;
+  /** Called when the ball hits the net hard enough to bulge it: contact point, outward direction, speed into the net. */
+  public onNetHit?: (pos: THREE.Vector3, outward: THREE.Vector3, speed: number) => void;
+  private netHitCooldown = 0;
+
   constructor(scene: THREE.Scene, onPostHit?: () => void) {
     this.onPostHit = onPostHit;
 
@@ -113,6 +122,7 @@ export class BallPhysics {
     this.position.set(x, this.radius, z);
     this.velocity.set(0, 0, 0);
     this.spin.set(0, 0, 0);
+    this.netGoalSign = 0;
     this.syncVisuals();
   }
 
@@ -164,6 +174,11 @@ export class BallPhysics {
 
       // Spin decay
       this.spin.multiplyScalar(Math.max(0, 1 - 1.4 * h));
+
+      if (this.netGoalSign !== 0) {
+        this.constrainInsideNet(h);
+        continue;
+      }
 
       // Goalpost & Crossbar cylindrical collisions
       for (const side of [-1, 1] as const) {
@@ -258,6 +273,74 @@ export class BallPhysics {
 
     this.syncVisuals(dt);
     return null;
+  }
+
+  /**
+   * Keeps a scored ball inside the goal frame. The net is soft: the ball loses almost all of its speed into the
+   * net (back, sides, roof) and drops, instead of bouncing like off a wall.
+   */
+  private constrainInsideNet(h: number): void {
+    const s = this.netGoalSign;
+    const r = this.radius;
+    const halfL = PITCH_LENGTH / 2;
+    this.netHitCooldown = Math.max(0, this.netHitCooldown - h);
+    let hitSpeed = 0;
+    const outward = new THREE.Vector3();
+
+    const back = halfL + GOAL_DEPTH - r;
+    if (s * this.position.x > back) {
+      const into = s * this.velocity.x;
+      this.position.x = s * back;
+      if (into > 0) {
+        if (into > hitSpeed) {
+          hitSpeed = into;
+          outward.set(s, 0, 0);
+        }
+        this.velocity.x = -s * into * 0.08;
+        this.velocity.y *= 0.55;
+        this.velocity.z *= 0.55;
+      }
+    }
+    const sideZ = GOAL_WIDTH / 2 - r;
+    if (Math.abs(this.position.z) > sideZ) {
+      const zs = Math.sign(this.position.z);
+      const into = zs * this.velocity.z;
+      this.position.z = zs * sideZ;
+      if (into > 0) {
+        if (into > hitSpeed) {
+          hitSpeed = into;
+          outward.set(0, 0, zs);
+        }
+        this.velocity.z = -zs * into * 0.12;
+        this.velocity.x *= 0.6;
+        this.velocity.y *= 0.6;
+      }
+    }
+    const roof = GOAL_HEIGHT - r;
+    if (this.position.y > roof) {
+      const into = this.velocity.y;
+      this.position.y = roof;
+      if (into > 0) {
+        if (into > hitSpeed) {
+          hitSpeed = into;
+          outward.set(0, 1, 0);
+        }
+        this.velocity.y = -into * 0.1;
+        this.velocity.x *= 0.6;
+        this.velocity.z *= 0.6;
+      }
+    }
+    // no net at the front: keep a ball that bounces back from rolling out onto the pitch
+    const front = halfL + r * 0.3;
+    if (s * this.position.x < front) {
+      this.position.x = s * front;
+      if (s * this.velocity.x < 0) this.velocity.x = -this.velocity.x * 0.3;
+    }
+
+    if (hitSpeed > 1.2 && this.netHitCooldown <= 0) {
+      this.netHitCooldown = 0.15;
+      this.onNetHit?.(this.position.clone(), outward, hitSpeed);
+    }
   }
 
   public syncVisuals(dt = 0.016): void {

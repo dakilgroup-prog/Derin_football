@@ -46,6 +46,7 @@ export class ScoutingAndTeamStudio {
   private previewAnimId = 0;
   private lastPreviewTime = 0;
   private previewFaceCloseup = true;
+  private readonly previewFaceTarget = new THREE.Vector3();
 
   constructor(
     players: PlayerProfile[],
@@ -521,6 +522,19 @@ export class ScoutingAndTeamStudio {
           this.previewAthlete.root.rotation.y += dt * 0.75;
         }
         this.previewAthlete.update(dt, this.previewCamera.position);
+        if (this.previewFaceCloseup && this.previewAthlete.headBone) {
+          // Frame the head where the animation actually puts it (the ready stance crouches and leans forward):
+          // the head bone sits at the base of the skull, the face centre is ~10 cm above it.
+          this.previewAthlete.root.updateMatrixWorld(true);
+          const face = this.previewAthlete.headBone.getWorldPosition(this.previewFaceTarget);
+          face.y += 0.1 * (player.appearance.heightCm / 180.0);
+          const cam = this.previewCamera;
+          const k = Math.min(1, dt * 4);
+          cam.position.x += (face.x - cam.position.x) * k;
+          cam.position.y += (face.y + 0.02 - cam.position.y) * k;
+          cam.position.z += (face.z + 0.78 - cam.position.z) * k;
+          cam.lookAt(face);
+        }
         this.previewRenderer.render(this.previewScene, this.previewCamera);
         this.previewAnimId = requestAnimationFrame(loop);
       }

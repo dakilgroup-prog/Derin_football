@@ -115,7 +115,7 @@ export interface PlayerAppearance {
     asian: number;
     mature: number;
   };
-  hairStyle: 'short' | 'fade' | 'curly' | 'afro' | 'long' | 'buzz' | 'bald';
+  hairStyle: 'short' | 'fade' | 'curly' | 'afro' | 'long' | 'buzz' | 'bald' | 'bun' | 'ponytail';
   hairColorHex: string;
   facialHair?: FacialHairStyle;
   faceAccessory?: 'none' | 'mask';

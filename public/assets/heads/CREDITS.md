@@ -158,7 +158,6 @@ Photos replaced via `scripts/facelm` from Wikimedia Commons (free licences). Cro
 | ws_160.jpg | Marcus Rashford | [File:Marcus Rashford England v Ghana 23 June 2026-073.jpg](https://commons.wikimedia.org/wiki/File:Marcus_Rashford_England_v_Ghana_23_June_2026-073.jpg) | Bryan Berlin | CC BY-SA 4.0 |
 | ws_161.jpg | Takefusa Kubo | [File:Takefusa Kubo (cropped).jpg](https://commons.wikimedia.org/wiki/File:Takefusa_Kubo_(cropped).jpg) | Ali Mohammed Mahdi | CC BY-SA 4.0 |
 | ws_162.jpg | Brahim Díaz | [File:Brahim Diaz Morocco v Norway 7 June 2026-36 (cropped 3-4).jpg](https://commons.wikimedia.org/wiki/File:Brahim_Diaz_Morocco_v_Norway_7_June_2026-36_(cropped_3-4).jpg) | Bryan Berlin | CC BY-SA 4.0 |
-| ws_164.jpg | Erling Haaland | [File:Erling Braut Haaland Norway.jpg](https://commons.wikimedia.org/wiki/File:Erling_Braut_Haaland_Norway.jpg) | Jahrenvisuals | CC BY 4.0 |
 | ws_165.jpg | Harry Kane | [File:Harry Kane England v Ghana 23 June 2026-219 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Harry_Kane_England_v_Ghana_23_June_2026-219_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 |
 | ws_166.jpg | Lautaro Martínez | [File:Lautaro Martinez Argentina v Spain 19 July 2026-049 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Lautaro_Martinez_Argentina_v_Spain_19_July_2026-049_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 |
 | ws_167.jpg | Robert Lewandowski | [File:Robert Lewandowski NYCFC v Chicago 25 July 2026-383.jpg](https://commons.wikimedia.org/wiki/File:Robert_Lewandowski_NYCFC_v_Chicago_25_July_2026-383.jpg) | Bryan Berlin | CC BY-SA 4.0 |
@@ -199,3 +198,4 @@ Photos replaced via `scripts/facelm` from Wikimedia Commons (free licences). Cro
 | ws_093.jpg | Frenkie de Jong | [File:Frenkie De Jong (2025) (cropped).png](https://commons.wikimedia.org/wiki/File:Frenkie_De_Jong_(2025)_(cropped).png) | Unknown author | CC BY 4.0 |
 | ws_151.jpg | Kerem Aktürkoğlu | [File:Kerem Aktürkoğlu 2021.jpg](https://commons.wikimedia.org/wiki/File:Kerem_Akt%C3%BCrko%C4%9Flu_2021.jpg) | Анна Нэсси | CC BY-SA 3.0 |
 | ws_194.jpg | Ciro Immobile | [File:Ciro Immobile crop (2).jpg](https://commons.wikimedia.org/wiki/File:Ciro_Immobile_crop_(2).jpg) | Photo by Devil90 Cropped by Danyele | Public domain |
+| ws_164.jpg | Erling Haaland | [File:Erling Haaland Morocco v Norway 7 June 2026-51.jpg](https://commons.wikimedia.org/wiki/File:Erling_Haaland_Morocco_v_Norway_7_June_2026-51.jpg) | Bryan Berlin | CC BY-SA 4.0 |

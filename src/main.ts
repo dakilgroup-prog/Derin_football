@@ -18,6 +18,7 @@ import { AthleteModelManager } from './rendering/AthleteModelManager';
 import { MatchSoundEngine } from './audio/MatchSoundEngine';
 import { SkillLearningEngine } from './progression/SkillLearningEngine';
 import { MatchEngine } from './engine/MatchEngine';
+import { TrainingSession } from './engine/TrainingSession';
 import { InputController } from './engine/InputController';
 import { TouchControls, isTouchDevice } from './ui/TouchControls';
 import { VoiceCoachSystem } from './voice/VoiceCoachSystem';
@@ -40,6 +41,9 @@ class SoccerGameApp {
   private transferStudio!: TransferAndUniformStudio;
 
   private inActiveMatch = false;
+  private training!: TrainingSession;
+  private inTraining = false;
+  private trainingPanel: HTMLElement | null = null;
   /** on-screen joystick + buttons, created only on touch devices */
   private touch: TouchControls | null = null;
   private touchHubEl: HTMLElement | null = null;
@@ -116,6 +120,21 @@ class SoccerGameApp {
 
     this.voice.bindMatchCommandHandler((spoken) => this.dispatchVoiceText(spoken));
 
+    this.training = new TrainingSession(
+      this.stadium,
+      this.modelManager,
+      this.voice,
+      () => this.state.voiceSettings,
+      this.match.ball.mesh,
+      {
+        onStatus: (text) => {
+          const el = document.getElementById('tp-status');
+          if (el) el.textContent = text;
+        },
+        onRosterChanged: () => this.renderTrainingRoster(),
+      }
+    );
+
     this.input = new InputController({
       onToggleControlMode: () => {
         if (!this.inActiveMatch) return;
@@ -182,6 +201,10 @@ class SoccerGameApp {
           saveCareerState(this.state);
           this.launchMatch();
         },
+        onStartTraining: () => {
+          saveCareerState(this.state);
+          this.launchTraining();
+        },
       }
     );
 
@@ -224,6 +247,12 @@ class SoccerGameApp {
   }
 
   private dispatchVoiceText(text: string): void {
+    if (this.inTraining) {
+      const recLabel = document.getElementById('hud-speech-rec-label');
+      if (recLabel) recLabel.textContent = text;
+      this.training.handleSpeech(text);
+      return;
+    }
     if (!this.inActiveMatch) return;
     const homeEntities = this.match.entities.filter((e) => e.teamSide === 'home');
     const matchMinute = Math.min(
@@ -818,6 +847,7 @@ class SoccerGameApp {
   }
 
   private launchMatch(): void {
+    if (this.inTraining) this.leaveTrainingScene();
     const ms = this.state.matchSettings;
     const home = this.state.teams.find((t) => t.id === ms.homeTeamId) || this.state.teams[0];
     const away = this.state.teams.find((t) => t.id === ms.awayTeamId) || this.state.teams[1];
@@ -844,6 +874,116 @@ class SoccerGameApp {
     } else {
       this.voice.stopContinuousListening();
     }
+  }
+
+  // ---- Training mode (TrainingSession) -------------------------------------------------------------------
+
+  private launchTraining(): void {
+    const ms = this.state.matchSettings;
+    const home = this.state.teams.find((t) => t.id === ms.homeTeamId) || this.state.teams[0];
+    this.studio.disposePreview();
+    this.transferStudio?.disposePreview();
+    document.getElementById('hub-header')!.classList.add('hidden');
+    document.getElementById('hub-content')!.classList.add('hidden');
+    document.getElementById('btn-toggle-hub')?.classList.remove('active-win');
+    document.getElementById('match-hud')!.classList.remove('hidden');
+
+    // the match is cleared while training: its players, officials and ball leave the pitch
+    this.inActiveMatch = false;
+    this.match.isPaused = true;
+    this.match.clearEntities();
+    this.match.ball.mesh.visible = false;
+    this.match.ball.shadowBlob.visible = false;
+    this.sound.updateCrowdExcitement(0);
+
+    this.inTraining = true;
+    document.body.classList.add('fpo-training');
+    this.training.start(home, this.state.players);
+    this.showTrainingPanel();
+
+    this.state.voiceSettings.continuousListening = true;
+    if (this.state.voiceSettings.enabled) this.voice.startContinuousListening();
+  }
+
+  /** Removes the training players and panel (used when a match is started or training is left). */
+  private leaveTrainingScene(): void {
+    this.training.stop();
+    this.inTraining = false;
+    document.body.classList.remove('fpo-training');
+    this.trainingPanel?.classList.add('hidden');
+    this.match.ball.mesh.visible = true;
+    this.match.ball.shadowBlob.visible = true;
+    this.stadium.camera.fov = 40;
+    this.stadium.camera.updateProjectionMatrix();
+  }
+
+  private exitTraining(): void {
+    this.leaveTrainingScene();
+    // back to the menus with the match running behind them, as after start-up
+    this.launchMatch();
+    this.currentHubTab = 'transfers';
+    this.toggleHubDrawer(true);
+  }
+
+  private showTrainingPanel(): void {
+    const tr = this.state.voiceSettings.language === 'tr';
+    if (!this.trainingPanel) {
+      const el = document.createElement('div');
+      el.id = 'training-panel';
+      el.className = 'training-panel card-glass';
+      document.body.appendChild(el);
+      this.trainingPanel = el;
+    }
+    const el = this.trainingPanel;
+    el.innerHTML = `
+      <div class="tp-head">
+        <b>🏃 ${tr ? 'Antrenman' : 'Training'} · DERIN FIELD</b>
+        <button type="button" id="tp-exit" class="hud-pill-btn danger">⏹ ${tr ? 'Çık' : 'Exit'}</button>
+      </div>
+      <div id="tp-status" class="tp-status"></div>
+      <div id="tp-roster" class="tp-roster"></div>
+      <form id="tp-form" class="tp-form">
+        <input id="tp-input" type="text" autocomplete="off" placeholder="${tr ? 'Oyuncuya yaz ya da konuş…' : 'Type or speak to the player…'}" />
+        <button type="submit" class="hud-pill-btn">➤</button>
+      </form>
+      <button type="button" id="tp-dismiss" class="hud-pill-btn tp-dismiss hidden">↩ ${tr ? 'Antrenmana dön' : 'Back to training'}</button>`;
+    el.classList.remove('hidden');
+    el.querySelector('#tp-exit')?.addEventListener('click', () => this.exitTraining());
+    el.querySelector('#tp-dismiss')?.addEventListener('click', () => this.training.dismiss(true));
+    const form = el.querySelector('#tp-form') as HTMLFormElement;
+    const input = el.querySelector('#tp-input') as HTMLInputElement;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      this.dispatchVoiceText(text);
+    });
+    this.renderTrainingRoster();
+    const status = el.querySelector('#tp-status');
+    if (status) {
+      status.textContent = tr
+        ? 'Bir oyuncuyu adıyla çağır (ör. “Haaland, gel”) ya da listeden seç. Konuştuktan sonra “dön” de.'
+        : 'Call a player by name (e.g. “Haaland, come here”) or pick one below. Say “go back” when you are done.';
+    }
+  }
+
+  private renderTrainingRoster(): void {
+    const roster = document.getElementById('tp-roster');
+    if (!roster || !this.training) return;
+    const tr = this.state.voiceSettings.language === 'tr';
+    const talking = this.training.talkingPlayer;
+    roster.innerHTML = this.training.trainees
+      .map((t) => {
+        const badge =
+          t.state === 'talking' ? (tr ? '💬' : '💬') : t.state === 'coming' ? '🚶' : t.state === 'leaving' ? '↩' : '';
+        return `<button type="button" class="tp-player ${t.state !== 'drill' ? 'busy' : ''}" data-id="${t.profile.id}">#${t.profile.appearance.shirtNumber} ${t.profile.lastName} ${badge}</button>`;
+      })
+      .join('');
+    roster.querySelectorAll<HTMLButtonElement>('.tp-player').forEach((b) =>
+      b.addEventListener('click', () => this.training.callPlayer(b.dataset.id!))
+    );
+    document.getElementById('tp-dismiss')?.classList.toggle('hidden', !talking);
   }
 
   private syncModeButtons(): void {
@@ -1162,7 +1302,9 @@ class SoccerGameApp {
             (this.touchModalEl?.classList.contains('hidden') ?? true)
         );
       }
-      if (this.inActiveMatch) {
+      if (this.inTraining) {
+        this.training.update(dt);
+      } else if (this.inActiveMatch) {
         const frameInput = this.input.pollFrame();
         this.match.step(dt, frameInput);
         this.drawMinimapAndActiveCard(frameInput.shootChargingPower);
@@ -1182,3 +1324,5 @@ class SoccerGameApp {
 
 const app = new SoccerGameApp();
 app.boot();
+// Dev server only: lets test scripts reach the app (camera, match). Stripped from production builds.
+if (import.meta.env.DEV) (window as unknown as { __fpo: SoccerGameApp }).__fpo = app;
