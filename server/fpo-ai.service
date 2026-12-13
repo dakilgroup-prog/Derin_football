@@ -1,0 +1,26 @@
+# FPO server-side AI proxy (server/ai-proxy.mjs). Installed by scripts/deploy_fpo.sh.
+# The key is in /etc/fpo-ai.env (root-only, read by systemd before the service starts; never in git).
+[Unit]
+Description=FPO AI chat proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/fpo-ai/ai-proxy.mjs
+EnvironmentFile=-/etc/fpo-ai.env
+DynamicUser=yes
+Restart=always
+RestartSec=3
+MemoryMax=96M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

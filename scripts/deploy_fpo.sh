@@ -10,6 +10,11 @@
 #   zone that ameborsa.com is delegated to (ns-8.awsdns-01.com, ...), otherwise Caddy cannot get its certificate.
 # - android/assetlinks.json is published at https://ameborsa.com/.well-known/assetlinks.json (Android app).
 # - The SSH key never goes into git. Without FPO_SSH_KEY the script stops.
+# - AI proxy (server/ai-proxy.mjs): installed to /opt/fpo-ai as the systemd service fpo-ai on 127.0.0.1:8790;
+#   Caddy sends /fpo/api/ai-* and fpo.ameborsa.com/api/ai-* to it. Its key comes from FPO_AI_KEY in the
+#   environment or in the local .env.local (git-ignored; also FPO_AI_PROVIDER, FPO_AI_MODEL, FPO_AI_PER_MIN,
+#   FPO_AI_PER_DAY, FPO_AI_DAY_CAP) and is written to /etc/fpo-ai.env (root-only). Without a local key the
+#   server keeps the one it has.
 set -euo pipefail
 HOST="ubuntu@18.158.68.178"
 KEY="${FPO_SSH_KEY:?set FPO_SSH_KEY to the Lightsail .pem path}"
@@ -25,6 +30,28 @@ echo "Uploading dist/ ..."
 tar -C dist -czf - . | "${SSH[@]}" 'tar -C /srv/fpo.new -xzf -'
 # swap in one step so visitors never see a half-uploaded game
 "${SSH[@]}" 'sudo rm -rf /srv/fpo.old; if [ -d /srv/fpo ]; then sudo mv /srv/fpo /srv/fpo.old; fi; sudo mv /srv/fpo.new /srv/fpo; sudo rm -rf /srv/fpo.old'
+
+# server-side AI proxy: code, service, and (when given locally) its key
+echo "Installing the AI proxy ..."
+"${SSH[@]}" 'sudo mkdir -p /opt/fpo-ai && sudo chown ubuntu:ubuntu /opt/fpo-ai'
+tar -C server -czf - ai-proxy.mjs aiUpstream.mjs fpo-ai.service | "${SSH[@]}" 'tar -C /opt/fpo-ai -xzf - && sudo chown -R root:root /opt/fpo-ai && sudo chmod 755 /opt/fpo-ai && sudo chmod 644 /opt/fpo-ai/*'
+AI_ENV=""
+if [ -n "${FPO_AI_KEY:-}" ]; then
+  AI_ENV="FPO_AI_KEY=${FPO_AI_KEY}"
+  for v in FPO_AI_PROVIDER FPO_AI_MODEL FPO_AI_URL FPO_AI_PER_MIN FPO_AI_PER_DAY FPO_AI_DAY_CAP; do
+    if [ -n "${!v:-}" ]; then AI_ENV="${AI_ENV}"$'\n'"${v}=${!v}"; fi
+  done
+elif [ -f .env.local ] && grep -q '^FPO_AI_KEY=.' .env.local; then
+  AI_ENV="$(grep -E '^FPO_AI_(KEY|PROVIDER|MODEL|URL|PER_MIN|PER_DAY|DAY_CAP)=' .env.local | tr -d '\r')"
+fi
+if [ -n "$AI_ENV" ]; then
+  # through stdin, so the key never appears on a command line
+  printf '%s\n' "$AI_ENV" | "${SSH[@]}" 'sudo install -m 600 -o root -g root /dev/null /etc/fpo-ai.env.new && sudo tee /etc/fpo-ai.env.new >/dev/null && sudo mv /etc/fpo-ai.env.new /etc/fpo-ai.env'
+  echo "AI proxy key updated on the server."
+else
+  echo "No FPO_AI_KEY locally: the server keeps its current key (if any)."
+fi
+"${SSH[@]}" 'sudo install -m 644 /opt/fpo-ai/fpo-ai.service /etc/systemd/system/fpo-ai.service && sudo systemctl daemon-reload && sudo systemctl enable --quiet fpo-ai && sudo systemctl restart fpo-ai'
 
 # Digital Asset Links for the Android app (android/, Trusted Web Activity). Android checks
 # https://ameborsa.com/.well-known/assetlinks.json; without it the app shows a browser address bar.
@@ -107,6 +134,24 @@ if ! grep -q 'fpo-wellknown' "$CF"; then
     exit 1
   fi
 fi
+# AI proxy routes (both addresses): /api/ai-chat and /api/ai-health -> 127.0.0.1:8790
+if ! grep -q 'fpo-ai-proxy' "$CF"; then
+  sudo cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
+  sudo awk '
+    { print }
+    /^\thandle_path \/fpo\/\* \{/ && !a { print "\t\treverse_proxy /api/ai-* 127.0.0.1:8790 # fpo-ai-proxy"; a = 1 }
+    /^fpo\.ameborsa\.com \{/ && !b { print "\treverse_proxy /api/ai-* 127.0.0.1:8790 # fpo-ai-proxy"; b = 1 }
+  ' "$CF" | sudo tee "$CF.new" >/dev/null
+  if sudo caddy validate --config "$CF.new" --adapter caddyfile; then
+    sudo mv "$CF.new" "$CF"
+    sudo systemctl reload caddy
+    echo "Caddy: AI proxy routes added and reloaded."
+  else
+    sudo rm -f "$CF.new"
+    echo "Caddy: new config invalid, nothing changed." >&2
+    exit 1
+  fi
+fi
 if ! grep -q '^fpo.ameborsa.com' "$CF"; then
   sudo cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
   sudo tee -a "$CF" >/dev/null <<'CADDY'
@@ -128,4 +173,5 @@ else
   echo "Caddy block already present."
 fi
 REMOTE
+curl -s --max-time 10 https://ameborsa.com/fpo/api/ai-health && echo
 echo "Done: https://ameborsa.com/fpo/"

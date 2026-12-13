@@ -301,7 +301,7 @@ export class OpenDomainAiEngine {
         ? 'https://openrouter.ai/api/v1/chat/completions'
         : 'https://api.openai.com/v1/chat/completions';
       const model = isGroq
-        ? 'llama-3.3-70b-versatile'
+        ? 'openai/gpt-oss-120b'
         : isOpenRouter
         ? 'meta-llama/llama-3.3-70b-instruct:free'
         : 'gpt-4o-mini';
@@ -319,7 +319,9 @@ export class OpenDomainAiEngine {
             ...this.history,
             { role: 'user', content: userText },
           ],
-          max_tokens: maxTokens,
+          // gpt-oss reasons before answering: short reasoning, and room for it
+          max_tokens: isGroq ? maxTokens + 300 : maxTokens,
+          ...(isGroq ? { reasoning_effort: 'low' } : {}),
           temperature: 0.35,
         }),
         signal: controller.signal,

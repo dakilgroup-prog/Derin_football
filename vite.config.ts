@@ -1,6 +1,11 @@
-import { defineConfig, Plugin } from 'vite';
+import { defineConfig, loadEnv, Plugin } from 'vite';
+import { askUpstream, cleanMessages } from './server/aiUpstream.mjs';
 
-function freeAiChatProxyPlugin(): Plugin {
+/**
+ * Dev-server /api/ai-chat. With FPO_AI_KEY in .env.local (git-ignored) it asks our provider like the production
+ * proxy (server/ai-proxy.mjs); without a key it uses Pollinations' free tier (about one reply per 45 s per IP).
+ */
+function freeAiChatProxyPlugin(aiEnv: Record<string, string>): Plugin {
   return {
     name: 'fpo-free-ai-chat-proxy',
     configureServer(server) {
@@ -21,6 +26,25 @@ function freeAiChatProxyPlugin(): Plugin {
               messages?: Array<{ role: string; content: string }>;
               temperature?: number;
             };
+
+            if (aiEnv.FPO_AI_KEY) {
+              const messages = cleanMessages(parsed);
+              const out = messages
+                ? await askUpstream(messages, {
+                    key: aiEnv.FPO_AI_KEY,
+                    provider: aiEnv.FPO_AI_PROVIDER,
+                    model: aiEnv.FPO_AI_MODEL,
+                    url: aiEnv.FPO_AI_URL,
+                    temperature: parsed.temperature,
+                    maxTokens: 220,
+                    timeoutMs: 12000,
+                  })
+                : { error: 'bad messages', status: 400 };
+              res.statusCode = out.reply ? 200 : out.status || 502;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(out.reply ? { reply: out.reply } : { error: out.error }));
+              return;
+            }
 
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 9000);
@@ -65,10 +89,10 @@ function freeAiChatProxyPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // relative base: the same build runs at https://fpo.ameborsa.com/ and https://ameborsa.com/fpo/
   base: './',
-  plugins: [freeAiChatProxyPlugin()],
+  plugins: [freeAiChatProxyPlugin(loadEnv(mode, process.cwd(), 'FPO_AI_'))],
   server: {
     port: 5173,
     proxy: {
@@ -78,4 +102,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
