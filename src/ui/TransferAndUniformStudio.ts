@@ -371,7 +371,7 @@ export class TransferAndUniformStudio {
           <section class="tf-panel card-glass">
             <div class="tf-panel-header">
               <div>
-                <h3>🌍 Panel 1: 200 World Stars</h3>
+                <h3>🌍 Panel 1: World Stars</h3>
                 <div class="tf-panel-sub">
                   ${
                     replacingPlayer
@@ -394,12 +394,12 @@ export class TransferAndUniformStudio {
             <div class="tf-cat-tabs">
               ${(
                 [
-                  ['ALL', `All (200)`],
-                  ['GK', `🧤 GK (20)`],
-                  ['DEF', `🛡️ DEF (54)`],
-                  ['MID', `⚙️ MID (50)`],
-                  ['WING', `⚡ WING (38)`],
-                  ['FWD', `🎯 FORVET (38)`],
+                  ['ALL', `All (${this.state.players.length})`],
+                  ['GK', `🧤 GK (${this.state.players.filter((p) => p.roleCategory === 'GK').length})`],
+                  ['DEF', `🛡️ DEF (${this.state.players.filter((p) => p.roleCategory === 'DEF').length})`],
+                  ['MID', `⚙️ MID (${this.state.players.filter((p) => p.roleCategory === 'MID').length})`],
+                  ['WING', `⚡ WING (${this.state.players.filter((p) => p.roleCategory === 'WING').length})`],
+                  ['FWD', `🎯 FORVET (${this.state.players.filter((p) => p.roleCategory === 'FWD').length})`],
                 ] as Array<[CategoryFilter, string]>
               )
                 .map(

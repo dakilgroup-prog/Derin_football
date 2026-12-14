@@ -8,7 +8,7 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
 ## Agent handoff
 
 ### Claude
-- **Son oturum:** 2026-12-13
+- **Son oturum:** 2026-12-14
 - **Çalışma yeri:** ana klasör (`c:\Users\AME\3Dtest`), dal `main`
 - **Yapılan:**
   - İki ajanlı kural sistemi kuruldu (commit'lendi).
@@ -21,6 +21,23 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Kullanıcı denemesinden sonra: formalar baş aşağıydı (kit dokuları `flipY=true` idi, model glTF UV kullanıyor → `false`); tezahüratlar uğultunun ~14 dB altındaydı (seviye yükseltildi, limiter eklendi); şut tuşu tek basış = alçak, çift basış (260 ms) = yüksek şut.
   - İkinci tur (commit'lendi): sesli asistan yalnızca sorulara, oyun/oyuncu konuşmasına ve kendisine hitaba yanıt veriyor, iki kadro bağlamda; 200 fotoğraf gözle tarandı, 108 oyuncunun saç/sakal/saç rengi düzeltildi; 18 boy ve 131 gerçek kilo Wikidata'dan, vücut yapısı BMI'dan; kafa gövde genişliğiyle büyümüyor; gerçek tezahürat kaydı oynatıcısı (`RecordedChantPlayer`) eklendi ama kayıt henüz yok.
 - **Üstlenilen dosyalar:** yok
+- **Yüz kalitesi + Batrakov (2026-12-14, commit edildi, yayında):**
+  - Yüzler bulanık ve yan fotoğraflarda bozuktu. Nedenleri: 256 px fotoğraf, göz arası ortanca 44 px (doku ~132 ister). Yalnız göz ve ağızdan afin oturtma yapılıyordu. Yüzün yalnız ortası kullanılıyordu.
+  - Yeni `scripts/facelm/build_faces.cjs`: Commons'ta aday tarar, puanlar (önden, çözünürlük, keskinlik, ağız/göz). 384×512 yüz kırpması (`public/assets/faces/`) ve 68 landmark üretir. Seçimler gözle kontrol sayfalarından `scripts/facelm/face_picks.json`'a yazılır.
+  - Oyun tarafı:
+    - `paintProjectedFace68`: 68 noktalı TPS. Sakal dahil tüm yüz kullanılıyor; dönük yüzde ayna dolgusu var. Kaş üstünde koyu saç perçemi atılıyor (alında daha sıkı parlaklık eşiği).
+    - `faceShape.ts`: oyuncuya göre mesh şekli, 1,2 cm'ye kadar.
+    - Gövde derisi fotoğraftan açıksa aydınlatılıyor.
+    - Kahverengi göz dokusunun irisi kırmızıydı, kahverengi yapıldı.
+  - 201 oyuncunun hepsi tarandı ve gözle karara bağlandı (`face_picks.json`): 166 yeni yüz kuruldu, 35 oyuncuda mevcut fotoğraf korundu (0). Reddedilenler: yanlış kişi (adaşlar, tablolar, heykeller, duvar resmi), çok genç, bulanık, aşağı bakan. `template` 50 önden yüzle yeniden üretildi.
+  - Bilinen sınır: perçemi kaşa değen fotoğrafta (Son) kaşın üstünde koyu iz kalıyor; afro saç tabanı alın çizgisinde koyu bant yapabiliyor (taban dokudan).
+  - Aleksey Batrakov `ws_201` eklendi:
+    - Galatasaray, CAM, #83, sağ ayak, RUS sesi `ru-RU-DmitryNeural`.
+    - Facts'te Galatasaray için `scripts/facts/overrides.json` (Wikidata geride).
+    - Eski kayıtlara yeni oyuncu ekleniyor (`storage.ts`, `length >= 200`), denendi.
+  - Wikimedia anonim aracı ~50 istekte 10 dk bekletiyor; tam tarama ~9 saat sürdü. Önbellek `%TEMP%/fpo-heads-cache/faces`.
+  - Commit, push, deploy ve yükleyici yapıldı. Sıradaki: kullanıcı geri bildirimi.
+- **Oyuncu bilgileri ve uydurmama kuralı (2026-12-13, commit edildi, yayında):** Yamal annesinin ve babasının adını uyduruyordu: AI internete bakmıyor, ezberden yazıyor ve istem "gerçek bilgilerle cevap ver, karakterde kal" diyordu. Şimdi `scripts/facts/fetch_player_facts.cjs` Wikidata'dan (Wikipedia maddesi üzerinden) 199 oyuncunun bilgisini `public/assets/data/player_facts.json`'a yazıyor (ebeveyn 56 oyuncuda; Wikidata'da olmayanlar madde cümlelerinden yalnız ad olarak, hepsi cümleleriyle gözden geçirildi). `playerFactsPrompt` bunları ve "uydurma, yanlışı düzelt, bilmediğin özel bilgiyi paylaşma" kuralını üç oyuncu istemine ekliyor. Oyunun kendi AI yoluyla denendi: Yamal anne-babasını doğru söylüyor (TR/EN), "annen Maria" deyince düzeltiyor; Salah ebeveynleri bilinmediği için özel diyor, "Kahire'de doğdun" deyince Nagrig diye düzeltiyor. Bremer Wikidata'da bulunamadı.
 - **İsim öğretme (2026-12-13, commit b649ac1, yayında):** Chrome'un tanıyıcısı "Yamal" gibi isimleri bilmiyor ve yerine "camel", "the mall", TR'de "Kemal" yazıyor; eşleştirici doğru yazılmış hâli zaten buluyor. Kullanıcı 4 seçenekten yalnız "isim öğret"i seçti. Antrenman panelinde "🎓 İsim öğret": oyuncu seçilir, adı 3 kez söylenir, tanıyıcının yazdığı (`nameAliases.ts`, localStorage) o oyuncunun takma adı olur; NameMatcher'da tam eşleşme doğrudan çağırır, maç komutlarında da geçer. Başsız denendi (`teach.cjs`: "camel" öğretildi, "camel come here" oyuncuyu çağırdı; doğru yazılan isimde kayıt yapılmadı); isim ölçümü değişmedi (137/145, 2830/2900). Ayrıntı ve `phrases` testi: `MODULE_MAP.md`. Yükleyici bu sürümle yeniden derlendi (`release/FPO-Setup.exe`, 70 MB, bundle `index-o3WF931Y.js`) ve test klasöründe kurulup kaldırıldı.
 - **Topsuz koşular + tek tıkla Windows kurulumu (2026-12-13, commit cef80b6 + ef994b7, yayında):**
   - Topu bir takım arkadaşı sürerken diğerleri artık ona koşmuyor. Önceden top taşıyıcıyla birlikte hareket ettiği için öndekiler "top bana geliyor" sanıp ona koşuyordu. Artık `findTeammateCarrier` + `computeSupportSpot` var: forvetler kaleye doğru, ofsayta düşmeden boşluğa koşuyor; orta saha açı veriyor; defans topun arkasında kalıyor. Pas seçimi, pas yolu açık olanı tercih ediyor. Eski sürümle yan yana başsız ölçüldü (`offball.cjs`): taşıyıcının 6 m yakınını hedefleyen arkadaş sayısı 1,33 → 0,32; ona doğru koşanların oranı %41–44 → %22–25; takımda kalan top dokunuşu %43–45 → %55–56.
@@ -139,6 +156,8 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-14 · Claude: 201 oyuncu için Commons'ta daha iyi yüz fotoğrafı tarandı, 166 yeni yüz (`public/assets/faces/`, 68 landmark, TPS projeksiyon, oyuncuya göre yüz şekli `faceShape.ts`); Aleksey Batrakov (`ws_201`) eklendi.
+- 2026-12-13 · Claude: Oyuncu bilgileri Wikidata'dan (`player_facts.json`, `playerFacts.ts`) ve AI'da uydurmama kuralı.
 - 2026-12-13 · Claude: Aksanlı erkek nöral sesler (`/api/tts`, Azure Speech; anahtar bekleniyor), isimler oyuncunun dilindeki söylenişiyle eşleşiyor (`namePronunciation.ts`, tanıyıcı alternatifleri), "git X ile konuş": oyuncu arkadaşına gidip mesajı iletiyor.
 - 2026-12-13 · Claude: Oyuncular yalnızca erkek sesle konuşuyor (`src/voice/maleVoice.ts`); cihazda erkek ses yoksa ses kalınlaştırılıyor.
 - 2026-12-13 · Claude: Sunucu tarafı AI proxy (`server/ai-proxy.mjs`, systemd `fpo-ai`, Caddy `/fpo/api/ai-*`): kendi Groq anahtarımızla `openai/gpt-oss-120b`, ~0,6 sn yanıt, ücretsiz katmanın 45 sn sınırı kalktı; anahtar `.env.local` → `/etc/fpo-ai.env`, git'e girmez.

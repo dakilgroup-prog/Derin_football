@@ -10,8 +10,9 @@ const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 const LANGS = ['en', 'tr', 'it', 'nl', 'fr', 'de', 'es', 'ja'];
 let CACHE = path.join(os.tmpdir(), 'fpo-heads-cache');
 let MAX = 30;
+let PACE = 1000; // ms between requests
 /** Cache folder for API answers and downloads (default: <tmp>/fpo-heads-cache); max candidates per player. */
-function configure(opts = {}) { if (opts.cache) CACHE = opts.cache; if (opts.max) MAX = opts.max; return CACHE; }
+function configure(opts = {}) { if (opts.cache) CACHE = opts.cache; if (opts.max) MAX = opts.max; if (opts.pace) PACE = opts.pace; return CACHE; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').toLowerCase();
 
@@ -34,7 +35,8 @@ async function get(url, asJson = true) {
   const cacheFile = asJson && path.join(CACHE, '_api', require('crypto').createHash('sha1').update(url).digest('hex') + '.json');
   if (cacheFile && fs.existsSync(cacheFile)) return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
   for (let attempt = 0; attempt < 6; attempt++) {
-    await sleep(1000);
+    await sleep(PACE);
+    stats.count(url);
     let res;
     try {
       res = await fetch(url, { headers: { 'User-Agent': UA } });
@@ -55,14 +57,24 @@ async function get(url, asJson = true) {
       return null; // 403/404: not retryable
     }
     const retry = Number(res.headers.get('retry-after')) || 10 * (attempt + 1);
-    console.log(`  (Wikimedia busy, HTTP ${res.status}, waiting ${retry}s)`);
+    const kind = /\/thumb\//.test(url) ? `thumb ${(url.match(/\/(\d+)px-/) || [])[1]}px` : /upload\./.test(url) ? 'original' : 'api';
+    console.log(`  (Wikimedia busy, HTTP ${res.status} on ${kind} after ${stats.sinceBlock} requests (${stats.kinds()}), waiting ${retry}s)`);
+    if (retry > 60) stats.reset();
     await sleep(retry * 1000);
   }
   return null;
 }
+// request counts since the last long block, to see what Wikimedia's limit is about
+const stats = {
+  sinceBlock: 0, byKind: {},
+  count(url) { this.sinceBlock++; const k = /\/thumb\//.test(url) ? 'thumb' : /upload\./.test(url) ? 'orig' : 'api'; this.byKind[k] = (this.byKind[k] || 0) + 1; },
+  kinds() { return Object.entries(this.byKind).map(([k, v]) => `${k} ${v}`).join(', '); },
+  reset() { this.sinceBlock = 0; this.byKind = {}; },
+};
 const api = (host, params) => get(`${host}?${new URLSearchParams({ ...params, format: 'json', formatversion: '2', maxlag: '5' })}`);
 
-/** opts: langs (Wikipedia lead images to read), category / search (false to skip those Commons sources) */
+/** opts: langs (Wikipedia lead images to read), category / search (false to skip those Commons sources),
+ *  maxSubcats (subcategories of the player's category to read), searches (1: full name only, 2: also the surname) */
 async function candidateFiles(name, wiki, opts = {}) {
   const langs = opts.langs ?? LANGS;
   const surname = norm(name.split(' ').slice(1).join(' ') || name);
@@ -78,7 +90,7 @@ async function candidateFiles(name, wiki, opts = {}) {
   if (opts.category !== false) {
   const cats = [cat];
   const sub = await api(COMMONS, { action: 'query', list: 'categorymembers', cmtitle: cat, cmtype: 'subcat', cmlimit: '20' });
-  for (const m of sub?.query?.categorymembers ?? []) cats.push(m.title);
+  for (const m of (sub?.query?.categorymembers ?? []).slice(0, opts.maxSubcats ?? 20)) cats.push(m.title);
   for (const c of cats) {
     const r = await api(COMMONS, { action: 'query', list: 'categorymembers', cmtitle: c, cmtype: 'file', cmlimit: '100' });
     for (const m of r?.query?.categorymembers ?? []) if (norm(m.title).includes(surname)) add(m.title, 'Commons category');
@@ -86,7 +98,7 @@ async function candidateFiles(name, wiki, opts = {}) {
   }
   // search hits are untrusted: the title must name the player (first name and surname), not just a common word
   const tokens = norm(name).split(/\s+/);
-  for (const q of opts.search === false ? [] : [`"${name}"`, `"${name.split(' ').slice(1).join(' ')}"`]) {
+  for (const q of opts.search === false ? [] : [`"${name}"`, `"${name.split(' ').slice(1).join(' ')}"`].slice(0, opts.searches ?? 2)) {
     const s = await api(COMMONS, { action: 'query', list: 'search', srsearch: q, srnamespace: '6', srlimit: '50' });
     for (const m of s?.query?.search ?? []) if (tokens.every((t) => norm(m.title).includes(t))) add(m.title, 'Commons search');
   }

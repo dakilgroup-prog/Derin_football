@@ -64,6 +64,7 @@ const NATION_META: Record<string, NationMeta> = {
   GUI: { name: 'Guinea', flag: '🇬🇳', lang: 'fr-FR', voice: 'fr-FR-JeromeNeural' },
   BIH: { name: 'Bosnia', flag: '🇧🇦', lang: 'bs-BA', voice: 'bs-BA-GoranNeural' },
   DEN: { name: 'Denmark', flag: '🇩🇰', lang: 'da-DK', voice: 'da-DK-JeppeNeural' },
+  RUS: { name: 'Russia', flag: '🇷🇺', lang: 'ru-RU', voice: 'ru-RU-DmitryNeural' },
 };
 
 type SkinPreset = 'fair' | 'light' | 'med' | 'olive' | 'tan' | 'brown' | 'dark' | 'asian';
@@ -322,6 +323,8 @@ const WORLD_200_TUPLES: StarTuple[] = [
   ['Rasmus Højlund', 9, 'DEN', 'ST', 'FWD', 82, 17, 22, 191, 'Left', 88, 81, 68, 78, 40, 83, 'fair', 'short', '#d4b26e', 'none', 'blue', 'Rasmus_Højlund'],
   ['Romelu Lukaku', 11, 'BEL', 'ST', 'FWD', 84, 18, 31, 191, 'Left', 82, 84, 72, 76, 39, 89, 'dark', 'bald', '#110f0e', 'full_beard', 'brown', 'Romelu_Lukaku'],
   ['Semih Kılıçsoy', 9, 'TUR', 'ST', 'FWD', 80, 11, 19, 178, 'Right', 82, 80, 73, 82, 42, 79, 'light', 'short', '#6b4a30', 'none', 'brown', 'Semih_Kılıçsoy'],
+  // ===================== 6. ADDED LATER (append only: ids continue at ws_201 so saves keep their players) =====================
+  ['Aleksey Batrakov', 83, 'RUS', 'CAM', 'MID', 84, 30, 21, 173, 'Right', 80, 85, 85, 86, 50, 66, 'fair', 'short', '#6e5236', 'none', 'hazel', 'Aleksey_Batrakov'],
 ];
 
 const BOOT_PALETTE = ['#f97316', '#38bdf8', '#facc15', '#22c55e', '#f8fafc', '#ef4444', '#a855f7'];

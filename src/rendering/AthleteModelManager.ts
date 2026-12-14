@@ -5,14 +5,17 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { FaceAnimator, type SpeechSync } from './FaceAnimator';
 import { TalkGestures } from './TalkGestures';
+import { initFaceShapeFrame, shapedFaceGeometry } from './faceShape';
 import { KitPatternType, PlayerProfile, TeamConfig } from '../types/game';
 import { getUniformById, hexLuminance, paintTorsoPatternRect } from '../data/uniformCatalog';
-import { getLoadedHeadPhotoImage, loadHeadPhotoImage } from '../data/headPhotoService';
+import { getLoadedFaceTextureImage, getLoadedHeadPhotoImage, loadFaceTextureImage, loadHeadPhotoImage } from '../data/headPhotoService';
 import {
   faceProjectionReady,
+  getFaceLandmarks68,
   getPhotoFaceLandmarks,
   isFaceProjectionReady,
   paintProjectedFace,
+  paintProjectedFace68,
 } from '../data/faceProjection';
 
 export type AnimClipName =
@@ -200,6 +203,9 @@ export class AthleteModelManager {
       ]);
 
       this.baseScene = gltf.scene;
+      gltf.scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && o.name === 'AthleteEyes') initFaceShapeFrame((o as THREE.Mesh).geometry);
+      });
       await this.loadExtraHair(gltf.scene);
       this.skinPoreNormal = poreNorm;
       this.fabricNormal = fabNorm;
@@ -485,6 +491,32 @@ export class AthleteModelManager {
    * onto MakeHuman's 90°-CCW-rotated 3D Face UV Island with exact landmark alignment (Forehead x=826, Eyes x=858 y=496/563,
    * Nose x=893 y=529, Mouth x=938 y=529, Chin x=974 y=529) and harmonized neck/ear skin tone!
    */
+  private readonly baseSkinLuma = new WeakMap<object, number>();
+
+  /** Brightness factor that lifts a base skin texture's median luminance toward a brighter photo skin (partly). */
+  private skinBrightnessMatch(img: HTMLImageElement | HTMLCanvasElement, rgb: [number, number, number]): number {
+    let base = this.baseSkinLuma.get(img);
+    if (base === undefined) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const cx = c.getContext('2d', { willReadFrequently: true })!;
+      cx.drawImage(img, 0, 0, 48, 48);
+      const d = cx.getImageData(0, 0, 48, 48).data;
+      const ls: number[] = [];
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (l > 12) ls.push(l);
+      }
+      ls.sort((a, b) => a - b);
+      base = ls.length ? ls[ls.length >> 1] : 128;
+      this.baseSkinLuma.set(img, base);
+    }
+    const photo = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    // only brightens: sports photos are often in shade, and darkening light skin made faces dull
+    const k = THREE.MathUtils.clamp(Math.pow(photo / Math.max(10, base), 0.6), 0.85, 1.6);
+    return Math.abs(k - 1) < 0.03 ? 1 : k;
+  }
+
   private buildPersonalizedHeadSkinTexture(
     player: PlayerProfile,
     baseSkinTex: THREE.Texture | null,
@@ -495,7 +527,8 @@ export class AthleteModelManager {
       return null;
     }
 
-    const cacheKey = `${player.id}|${headPhotoImg ? (isFaceProjectionReady() ? 'proj' : 'photo') : 'base'}|${player.appearance.faceAccessory || 'none'}`;
+    const faceImg = headPhotoImg ? getLoadedFaceTextureImage(player.id) : null;
+    const cacheKey = `${player.id}|${headPhotoImg ? (isFaceProjectionReady() ? (faceImg ? 'face68' : 'proj') : 'photo') : 'base'}|${player.appearance.faceAccessory || 'none'}`;
     const hit = this.bakedHeadSkinCache.get(cacheKey);
     if (hit) return hit;
 
@@ -515,6 +548,16 @@ export class AthleteModelManager {
       const [sr, sg, sb] = metrics.skinRgb;
       const photoSkinCss = `rgb(${sr}, ${sg}, ${sb})`;
 
+      // Brighten or darken the whole body skin toward the photo's skin, so the face photo needs little colour gain
+      // (a dark preset under a lit photo used to darken the face until its features were lost)
+      const lumK = this.skinBrightnessMatch(img, metrics.skinRgb);
+      if (lumK !== 1) {
+        ctx.save();
+        ctx.filter = `brightness(${lumK.toFixed(3)})`;
+        ctx.drawImage(img, 0, 0, 1024, 1024);
+        ctx.restore();
+      }
+
       // Harmonize entire 3D body/neck/ears base skin tone with the player's real face photo so there is zero seam!
       ctx.save();
       ctx.globalCompositeOperation = 'color';
@@ -529,8 +572,12 @@ export class AthleteModelManager {
 
       // 2. Precise photo projection: every face texel samples the photo pixel over the same 3D surface point,
       //    with eyes & mouth aligned exactly via detected photo landmarks (see faceProjection.ts)
+      //    High-resolution face crop + 68 landmarks when the player has one (faces/<id>.jpg), else the menu photo.
       const photoLm = getPhotoFaceLandmarks(player.id);
-      if (photoLm && paintProjectedFace(ctx, 1024, headPhotoImg, photoLm)) {
+      const lm68 = getFaceLandmarks68(player.id);
+      if (faceImg && lm68 && paintProjectedFace68(ctx, 1024, faceImg, lm68)) {
+        // done
+      } else if (photoLm && paintProjectedFace(ctx, 1024, headPhotoImg, photoLm)) {
         // done
       } else {
       // Legacy fallback: Build a 256x256 normalized, background-cleaned, elliptically feathered Face Patch
@@ -835,6 +882,7 @@ export class AthleteModelManager {
     let neckBone: THREE.Bone | null = null;
     // body skin, teeth and eyebrows carry the same face morph targets (scripts/face/build_face_morphs.cjs)
     const faceMeshes: THREE.Mesh[] = [];
+    const shapeMeshes: THREE.Mesh[] = []; // bent to the player's face proportions (faceShape.ts)
 
     const uni = team.uniformId ? getUniformById(team.uniformId) : null;
     const kitPrimary = isGK ? (uni?.gkColor || team.gkColor) : (uni?.primaryColor || team.primaryColor);
@@ -919,6 +967,9 @@ export class AthleteModelManager {
 
           if (mesh.morphTargetDictionary && mesh.morphTargetInfluences && mesh.morphTargetDictionary.Blink_L !== undefined) {
             faceMeshes.push(mesh);
+          }
+          if (mesh.name === 'AthleteBodySkin' || mesh.name === 'AthleteEyebrows' || mesh.name === 'AthleteTeeth') {
+            shapeMeshes.push(mesh);
           }
           if (mesh.name.includes('BodySkin') && mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
             // Face_African / Face_Asian / Face_Mature are not used: measured on the GLB they do not reshape the face,
@@ -1091,10 +1142,16 @@ export class AthleteModelManager {
       hairHead.add(hairMesh);
     }
     root.add(model);
+    const applyFaceShape = () => {
+      if (isDisposed) return;
+      for (const m of shapeMeshes) m.geometry = shapedFaceGeometry(player.id, m.name, m.geometry);
+    };
+    if (isFaceProjectionReady()) applyFaceShape();
+    else void faceProjectionReady.then(applyFaceShape);
 
       // Grounded soft turf Ambient-Occlusion contact shadow directly beneath player cleats
-    if ((!loadedHeadImg || !isFaceProjectionReady()) && spawnedSkinMaterials.length > 0) {
-      Promise.all([loadHeadPhotoImage(player.id), faceProjectionReady]).then(([asyncHeadImg]) => {
+    if ((!loadedHeadImg || !isFaceProjectionReady() || (getFaceLandmarks68(player.id) && !getLoadedFaceTextureImage(player.id))) && spawnedSkinMaterials.length > 0) {
+      Promise.all([loadHeadPhotoImage(player.id), faceProjectionReady, loadFaceTextureImage(player.id)]).then(([asyncHeadImg]) => {
         if (isDisposed || !asyncHeadImg) return;
         const upgradedSkin = this.buildPersonalizedHeadSkinTexture(player, baseSkinMap, asyncHeadImg);
         if (upgradedSkin) {

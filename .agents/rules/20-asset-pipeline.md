@@ -43,6 +43,28 @@ globs: "scripts/**, public/assets/**"
 - Kimlik yalnızca dosya bilgisinden alınır (Wikipedia ana görseli, oyuncunun Commons kategorisi, ad ve soyadı geçen dosya adı). Seçimden önce adaylar gözle kontrol edilir; yandan çekilmiş fotoğraflar reddedilir.
 - Wikimedia sık istek gönderilince 10 dakikaya kadar bekletir. Araç bu süreleri bekler ve API yanıtlarını önbellekte tutar.
 
+## Yüksek çözünürlüklü yüz dokuları (`public/assets/faces/`) — `scripts/facelm/build_faces.cjs`
+
+- 3D kafa, varsa `faces/<ws_id>.jpg` dosyasını kullanır: 384×512, gözler yatay, göz arası 136 px (yüz adasında göz arası ~132 texel). 68 landmark `faces/landmarks68.json` içindedir. Yoksa eski 256 px `heads/` yolu çalışır.
+- `landmarks68.json` içinde ayrıca:
+  - `_template`: ortalama önden yüz, mesh birimlerinde. Çene noktaları mesh siluetine oturtulmuştur.
+  - `_mean`: ortalama yüz, yalnızca gözlere göre normalize edilmiş. Yüz şekillendirme için kullanılır.
+  - Yenilemek için: `build_faces.cjs template [--from-cache]`.
+- Akış:
+  1. `scan` (aday bulma ve puanlama). Puanı belirleyenler: yüzün önden olması (burun-göz ve çene simetrisi), çözünürlük (küçük yüzde 1920/3840 px küçük resim ya da orijinal indirilir, yalnızca yüz bölgesi çözülür), keskinlik, açık ağız, göz açıklığı ve kalabalık.
+  2. `sheet` (gözle kontrol sayfası).
+  3. Seçimler `scripts/facelm/face_picks.json` dosyasına yazılır. `0` mevcut fotoğrafı korur.
+  4. `apply --auto`: `faces/`, `heads/`, her iki landmark dosyasını ve `CREDITS.md`'yi yazar.
+- Gözle kontrolde reddedilenler:
+  - aynı adlı başka kişi (ör. oyuncu Kim Min-jae)
+  - çok genç yaştan fotoğraf
+  - bulanık ya da yandan çekilmiş fotoğraf
+  - açık ağız veya dişleri gösteren gülüş (3D dudaklar kapalı)
+- Wikimedia, anonim araçları ~50 istekten sonra 10 dakika bekletir. `scan`, oyuncu başına az istek atar (yalnızca en.wikipedia ana görseli, en fazla 3 alt kategori, tek arama). `--resume` biteni atlar, `--worst-first` en kötü mevcut fotoğraftan başlar. 200 oyuncu saatler sürer.
+- Oyunda:
+  - `faceProjection.paintProjectedFace68`: 68 noktalık thin-plate spline ile çizer. Yüz çerçevesinin içi (sakal dahil) olduğu gibi alınır. Yan dönük fotoğrafta uzak yarı, yakın yarının aynasıyla doldurulur.
+  - `src/rendering/faceShape.ts`: oyuncuya göre mesh şekli; çene, çene ucu, burun, ağız ve kaş.
+
 ## Ek saçlar (`public/assets/models/hair_extra.glb`) — `scripts/hair/`
 
 - Üretim: `node scripts/hair/build_extra_hair.cjs`. Blender gerekmez; `pngjs` `scripts/facelm/node_modules` içinden alınır (`cd scripts/facelm && npm ci`).

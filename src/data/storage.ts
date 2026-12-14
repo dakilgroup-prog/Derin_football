@@ -79,7 +79,7 @@ export async function loadOrCreateCareerState(): Promise<SavedCareerState> {
     if (
       saved &&
       Array.isArray(saved.players) &&
-      saved.players.length === 200 &&
+      saved.players.length >= 200 &&
       saved.players[0]?.isWorldStar &&
       saved.teams?.length >= 2
     ) {
@@ -94,7 +94,11 @@ export async function loadOrCreateCareerState(): Promise<SavedCareerState> {
       }
       saved.transferBudgetMillions = TRANSFER_BUDGET_MILLIONS;
       // Looks (hair, beard, height, weight, build) and voices come from the code's player data, not the save, so data fixes reach old saves
-      const freshById = new Map(createWorld200PlayerPool().map((p) => [p.id, p]));
+      const freshPool = createWorld200PlayerPool();
+      const freshById = new Map(freshPool.map((p) => [p.id, p]));
+      // players added to the pool after this save was made (ids continue at ws_201) join the transfer market
+      const savedIds = new Set(saved.players.map((p) => p.id));
+      for (const p of freshPool) if (!savedIds.has(p.id)) saved.players.push(p);
       for (const p of saved.players) {
         const fresh = freshById.get(p.id);
         if (fresh) {

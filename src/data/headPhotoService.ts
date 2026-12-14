@@ -1,5 +1,6 @@
 import { assetUrl } from '../assetUrl';
 import { PlayerProfile } from '../types/game';
+import { faceProjectionReady, getFaceLandmarks68 } from './faceProjection';
 
 const STORAGE_KEY = 'fpo_wiki_headphotos_v3_local200';
 const memoryPhotoCache = new Map<string, string>();
@@ -20,6 +21,42 @@ export function getLocalPlayerHeadPhotoUrl(playerId: string): string | undefined
     return assetUrl(`/assets/heads/${playerId}.jpg`);
   }
   return undefined;
+}
+
+const loadedFaceImages = new Map<string, HTMLImageElement>();
+const inFlightFaceImages = new Map<string, Promise<HTMLImageElement | null>>();
+
+/** High-resolution face crop for the 3D head (public/assets/faces/<id>.jpg), once loaded. */
+export function getLoadedFaceTextureImage(playerId: string): HTMLImageElement | null {
+  return getFaceLandmarks68(playerId) ? loadedFaceImages.get(playerId) || null : null;
+}
+
+/** Loads the player's high-resolution face crop; null when he has none (the 256px head photo is used instead). */
+export function loadFaceTextureImage(playerId: string): Promise<HTMLImageElement | null> {
+  const done = loadedFaceImages.get(playerId);
+  if (done) return Promise.resolve(done);
+  const pending = inFlightFaceImages.get(playerId);
+  if (pending) return pending;
+  const promise = faceProjectionReady.then(
+    () =>
+      new Promise<HTMLImageElement | null>((resolve) => {
+        if (!getFaceLandmarks68(playerId) || typeof Image === 'undefined') return resolve(null);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          inFlightFaceImages.delete(playerId);
+          loadedFaceImages.set(playerId, img);
+          resolve(img);
+        };
+        img.onerror = () => {
+          inFlightFaceImages.delete(playerId);
+          resolve(null);
+        };
+        img.src = assetUrl(`/assets/faces/${playerId}.jpg`);
+      })
+  );
+  inFlightFaceImages.set(playerId, promise);
+  return promise;
 }
 
 export function getLoadedHeadPhotoImage(playerId: string): HTMLImageElement | null {

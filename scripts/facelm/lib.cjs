@@ -67,6 +67,7 @@ async function detectFaces(tensor, minConfidence = 0.15) {
     const nose = p[30];
     return {
       score: d.detection.score,
+      pts: p.map((q) => [q.x, q.y]), // all 68 landmarks (source pixels)
       le, re, mo, eyeMid, eyeDist,
       yaw: (nose.x - eyeMid[0]) / eyeDist, // ~0 when the face looks at the camera
       roll: (Math.atan2(re[1] - le[1], re[0] - le[0]) * 180) / Math.PI,
