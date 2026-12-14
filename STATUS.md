@@ -21,6 +21,15 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Kullanıcı denemesinden sonra: formalar baş aşağıydı (kit dokuları `flipY=true` idi, model glTF UV kullanıyor → `false`); tezahüratlar uğultunun ~14 dB altındaydı (seviye yükseltildi, limiter eklendi); şut tuşu tek basış = alçak, çift basış (260 ms) = yüksek şut.
   - İkinci tur (commit'lendi): sesli asistan yalnızca sorulara, oyun/oyuncu konuşmasına ve kendisine hitaba yanıt veriyor, iki kadro bağlamda; 200 fotoğraf gözle tarandı, 108 oyuncunun saç/sakal/saç rengi düzeltildi; 18 boy ve 131 gerçek kilo Wikidata'dan, vücut yapısı BMI'dan; kafa gövde genişliğiyle büyümüyor; gerçek tezahürat kaydı oynatıcısı (`RecordedChantPlayer`) eklendi ama kayıt henüz yok.
 - **Üstlenilen dosyalar:** yok
+- **Kaleci kurtarışları ve dalışlar (2026-12-15, commit edildi, yayında değil):**
+  - Kaleci topu düz çizgiyle tahmin ediyordu; her şutta güçlü falso var (1-2 m kavis), yanlış yöne dalıyordu. Artık `BallPhysics.predictPlaneCrossing` sürtünme, falso ve sekmeyle topun kalecinin kendi derinliğindeki çizgiyi nerede geçeceğini hesaplıyor (çizgiden çıkmışsa da).
+  - Dalış, eldivenler en uçtayken (`GK_SAVE_REACH`: dalışta ~0,4-0,47 sn, ~2,2 m yana) top gelecek şekilde başlıyor; yakın şutta klip ortasından başlıyor. Yan itiş eldiveni topa götürecek kadar. Şut gelirken kaleci 2,6 m/sn'den hızlı kaymıyor (eskiden 7 m/sn ile topun önüne ışınlanıyordu).
+  - Kurtarış zarı dalış anında atılıyor. Yenilecekse yine dalıyor ama eldiveni ~0,65 m kısa kalıyor (geç tepki, en geç 0,12 sn önce). Top yine de vücuduna/eldivenine değerse hızı düşüp yönü biraz değişerek ağlara gidiyor (`squirmPastKeeper`, gol şutu atanın). Kurtarış yalnızca top eldivene/vücuda değince (`ballMeetsKeeperBody`), top artık ellere ışınlanmıyor.
+  - Dalış sırasında vücut topa dönmüyor (havada dönüp ters yöne dalmış görünüyordu).
+  - Animasyon: GLB dalış klipleri yere düştüğü anda kesiliyor (kendi 0,2 sn'lik kalkışı tek kare gibiydi); yüksek dalış 0,2 sn'de yere yatıyor; ~0,25 sn yatıyor; sonra çalışma anında GLB pozlarından üretilen kalkış klibi (yatış → dizüstü → dizden kalkış → hazır duruş, ~1 sn; `AthleteModelManager.buildKeeperRecoveryClips`, `KEEPER_RECOVERY`). Tutulan top kalkış boyunca eldivenlerde, sonra göğüste taşıma pozu ve yavaşça ileri dönüş.
+  - Topu kornere/auta çeldikten sonra duran top başlangıcı kaleciyi tek karede ayağa kaldırıyordu; artık kalkışını bitirip sonra yerine yürüyor.
+  - Test (40 karışık sert şut): isabetli şutların hepsine tepki, ters dalış 0, kurtarış ~%55-65 (zar ortalaması 0,62). Araçlar scratchpad'de (`gkstats.cjs`, `gkfilm.cjs`, `gkmatch.cjs`), repoda değil.
+  - Açık: maçta gol sayısının eskisine göre artıp artmadığı ölçülmedi (eski sürümle karşılaştırma yok). Gerekirse `computeSaveChance` biraz yükseltilir.
 - **Taç, saha çevresi, kayan oyuncular, topa yığılma (2026-12-15, commit edildi, yayında):**
   - Taç: top atanın ellerinde (`getHeldBallPoint`, 4 avuç kemiğinin ortası). Yürürken göğüste, düdükte `ThrowIn` klibi 0,28 sn'de (eller başın üstünde) bekliyor, 0,46 sn'de bırakıyor (`setClipAt`). Top ellerden çıkıyor; `BallPhysics.touchlineGrace` 0,4 sn taç çizgisi kontrolünü atlıyor (yeniden taç olmasın).
   - Saha çevresi: stadyum (koltuk, seyirci, çatı bayrakları) x/z'de `BOWL_SCALE = 1.16` büyüdü; beton artık çizgilerden en az 10,6 m. Panolar yanlarda 5,5 m, kale arkasında 6 m, köşelerde açılı pano; yedek kulübeleri panoların arkasında; tünel halısı uzadı. Korner/taç atan artık duvarın içinden geçmiyor.
@@ -168,6 +177,7 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-15 · Claude: Kaleci: falsolu top tahmini (`predictPlaneCrossing`), eldivenin topla buluştuğu zamanlı dalış, yenilse de deneme, dalışta dönmeme, yere düşüş + çalışma anında üretilen kalkış klipleri, duran top kaleciyi artık tek karede kaldırmıyor.
 - 2026-12-15 · Claude: Taç topu atanın ellerinde (`getHeldBallPoint`, `setClipAt`, `touchlineGrace`); stadyum `BOWL_SCALE` 1,16, panolar 5,5/6 m, açılı köşe panoları; kayan oyuncular için otomatik yürüme/koşu ve adım hızı eşleme; topa yığılma azaltıldı, topsuz oyuncular rakip kaleye koşuyor. Edge TTS isteğe bağlı (kapalı), düdük yarı sesle.
 - 2026-12-14 · Claude: 201 oyuncu için Commons'ta daha iyi yüz fotoğrafı tarandı, 166 yeni yüz (`public/assets/faces/`, 68 landmark, TPS projeksiyon, oyuncuya göre yüz şekli `faceShape.ts`); Aleksey Batrakov (`ws_201`) eklendi.
 - 2026-12-13 · Claude: Oyuncu bilgileri Wikidata'dan (`player_facts.json`, `playerFacts.ts`) ve AI'da uydurmama kuralı.

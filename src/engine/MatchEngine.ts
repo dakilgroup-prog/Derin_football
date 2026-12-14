@@ -136,6 +136,40 @@ const THROW_HOLD_T = 0.28;
 const THROW_RELEASE_T = 0.46;
 const THROW_CLIP_SPEED = 1.05;
 
+/** Keeper save clips, and the get-ups that follow the ones ending on the grass (AthleteModelManager KEEPER_RECOVERY). */
+const GK_SAVE_CLIPS: ReadonlySet<AnimClipName> = new Set<AnimClipName>([
+  'DiveLeft',
+  'DiveRight',
+  'KeeperDiveLowLeft',
+  'KeeperDiveLowRight',
+  'KeeperSaveLowCenter',
+  'KeeperCatchChest',
+  'KeeperJumpHigh',
+]);
+const GK_GETUP_CLIPS: ReadonlySet<AnimClipName> = new Set<AnimClipName>([
+  'KeeperGetUpLeft',
+  'KeeperGetUpRight',
+  'KeeperGetUpLowLeft',
+  'KeeperGetUpLowRight',
+  'KeeperGetUpCenter',
+]);
+/**
+ * Save clip timing, measured on the rig (clip time scale 1): `peak` = seconds until the gloves are furthest out,
+ * `reach` = how far they are then to the side of his feet (m). The dive is started so the peak meets the ball.
+ */
+const GK_SAVE_REACH: Partial<Record<AnimClipName, { peak: number; reach: number }>> = {
+  DiveLeft: { peak: 0.47, reach: 2.2 },
+  DiveRight: { peak: 0.47, reach: 2.2 },
+  KeeperDiveLowLeft: { peak: 0.4, reach: 2.28 },
+  KeeperDiveLowRight: { peak: 0.4, reach: 2.28 },
+  KeeperSaveLowCenter: { peak: 0.29, reach: 0 },
+  KeeperCatchChest: { peak: 0.32, reach: 0 },
+  KeeperJumpHigh: { peak: 0.46, reach: 0 },
+};
+const GK_SAVE_CLIP_SPEED = 1.06;
+/** Velocity damping (1/s) while a save clip runs: the dive push fades out as he flies and lands. */
+const GK_DIVE_DAMPING = 2.6;
+
 export class MatchEngine {
   public entities: MatchPlayerEntity[] = [];
   public officials: MatchOfficialEntity[] = [];
@@ -194,7 +228,7 @@ export class MatchEngine {
   private dribbleCarrierExpires = 0;
   private dribbleContestTimer = 0;
   /** One save-or-beaten roll per keeper per shot, so a shot is not re-rolled every frame. */
-  private gkShotRolls = new Map<string, { until: number; saved: boolean }>();
+  private gkShotRolls = new Map<string, { until: number; saved: boolean; chance?: number; touched?: boolean }>();
   /** Per-player smoothed speed used only to choose locomotion clips and their tempo. */
   private animSpeedSmooth = new WeakMap<MatchPlayerEntity, number>();
   /** Set while a penalty kick is travelling; keeperReadIt = the keeper dived the right way. */
@@ -682,19 +716,22 @@ export class MatchEngine {
    * Probability that the keeper keeps out a shot that reached him. Corners, pace, height and the
    * distance he must cover make it harder; his reflexes/diving/handling make it easier.
    */
-  private computeSaveChance(gk: MatchPlayerEntity, speed: number): number {
+  /** Save probability; `at` = where the shot will reach him (predicted), else the ball's position now. */
+  private computeSaveChance(gk: MatchPlayerEntity, speed: number, at?: { y: number; z: number }): number {
     const a = gk.profile.attributes;
     if (this.penaltyShot && this.matchSecondsElapsed < this.penaltyShot.until) {
       return this.penaltyShot.keeperReadIt ? 0.36 + (a.diving - 75) * 0.004 : 0.04;
     }
     const ball = this.ball;
+    const bz = at ? at.z : ball.position.z;
+    const by = at ? at.y : ball.position.y;
     const gkSkill = (a.reflexes + a.diving + a.handling) / 3;
-    const cornerness = Math.min(1, Math.abs(ball.position.z) / (GOAL_WIDTH / 2));
-    const lateral = Math.abs(ball.position.z - gk.position.z);
+    const cornerness = Math.min(1, Math.abs(bz) / (GOAL_WIDTH / 2));
+    const lateral = Math.abs(bz - gk.position.z);
     let p = 0.8 + (gkSkill - 75) * 0.006;
     p -= cornerness * cornerness * 0.32;
     p -= Math.max(0, speed - 17) * 0.018;
-    if (ball.position.y > 1.75) p -= 0.08;
+    if (by > 1.75) p -= 0.08;
     p -= Math.max(0, lateral - 0.6) * 0.06;
     return Math.max(0.1, Math.min(0.93, p));
   }
@@ -1690,12 +1727,13 @@ export class MatchEngine {
     }
   }
 
-  private pickGoalkeeperSaveClip(ballY: number, dz: number, attackDir: 1 | -1): { clip: AnimClipName; jumpVelY: number; diveBurst: number } {
-    const absDz = Math.abs(dz);
-    const isKeeperLeft = dz * attackDir < 0;
+  /** `lat` = where the ball will be, sideways from the keeper in his own frame (m, + = his right). */
+  private pickGoalkeeperSaveClip(ballY: number, lat: number): { clip: AnimClipName; jumpVelY: number; diveBurst: number } {
+    const absDz = Math.abs(lat);
+    const isKeeperLeft = lat < 0;
 
-    // 1. Wide lateral shots (|dz| > 0.60m): match LOW grass-skimming dive vs HIGH soaring top-corner flying dive!
-    if (absDz > 0.60) {
+    // 1. Wide lateral shots (> 0.75 m to the side): match LOW grass-skimming dive vs HIGH soaring top-corner flying dive!
+    if (absDz > 0.75) {
       if (ballY < 0.96) {
         return {
           clip: isKeeperLeft ? 'KeeperDiveLowLeft' : 'KeeperDiveLowRight',
@@ -1796,6 +1834,52 @@ export class MatchEngine {
     return best;
   }
 
+  /**
+   * Is the ball at the keeper's gloves (within gloveR), or against his arms/body (the hips-to-gloves line, bodyR
+   * thick), or his legs and trunk when standing? Shots are only saved on contact, so the ball never jumps to him.
+   */
+  private ballMeetsKeeperBody(gk: MatchPlayerEntity, gloveR = 0.5, bodyR = 0.42): boolean {
+    const b = this.ball.position;
+    const gloves = new THREE.Vector3();
+    if (!gk.athlete.getHeldBallPoint?.(gloves)) {
+      return Math.hypot(b.x - gk.position.x, b.z - gk.position.z) < 0.6 + gloveR && b.y < 1.9 + gk.airborneY;
+    }
+    if (gloves.distanceTo(b) < gloveR) return true;
+    const a = new THREE.Vector3(gk.position.x, 0.35 + gk.airborneY, gk.position.z);
+    const ab = gloves.clone().sub(a);
+    const t = Math.max(0, Math.min(1, b.clone().sub(a).dot(ab) / Math.max(1e-4, ab.lengthSq())));
+    if (a.addScaledVector(ab, t).distanceTo(b) < bodyR) return true;
+    return Math.hypot(b.x - gk.position.x, b.z - gk.position.z) < bodyR + 0.05 && b.y < 1.7 + gk.airborneY;
+  }
+
+  /**
+   * A beaten keeper who still gets something on it: the ball loses pace and changes line a little off his gloves
+   * or body, and goes in all the same (only if the new line really ends in the goal; otherwise it is left alone).
+   * The goal stays the shooter's: the touch is not recorded.
+   */
+  private squirmPastKeeper(gk: MatchPlayerEntity, ownGoalX: number): void {
+    const ball = this.ball;
+    const v0 = ball.velocity.clone();
+    const s0 = ball.spin.clone();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const keep = 0.55 + Math.random() * 0.25;
+      ball.velocity.set(
+        v0.x * keep,
+        v0.y * keep + (ball.position.y > 1.2 ? 0.6 : 0.2) * Math.random(),
+        v0.z * keep + (Math.random() - 0.5) * 2.4
+      );
+      ball.spin.copy(s0).multiplyScalar(0.25);
+      const end = ball.predictPlaneCrossing(ownGoalX, 2.5);
+      if (end && Math.abs(end.z) < GOAL_WIDTH / 2 - 0.15 && end.y < GOAL_HEIGHT - 0.12) {
+        this.sound.playKick(0.32);
+        this.sound.triggerCrowdReaction('gasp');
+        return;
+      }
+    }
+    ball.velocity.copy(v0);
+    ball.spin.copy(s0);
+  }
+
   private stepGoalkeeperAi(gk: MatchPlayerEntity, dt: number): void {
     const attackDir: 1 | -1 = gk.teamSide === 'home' ? 1 : -1;
     const ownGoalX = -attackDir * (PITCH_LENGTH / 2);
@@ -1806,8 +1890,27 @@ export class MatchEngine {
       gk.gkPhaseTimer -= dt;
       gk.velocity.multiplyScalar(Math.max(0, 1 - 4.2 * dt));
       this.integrateEntityMotion(gk, dt, true);
+      if (gk.athlete.isOneShotActive) {
+        // still diving, lying or getting up: the distribution waits until he is on his feet
+        gk.gkPhaseTimer = Math.max(gk.gkPhaseTimer, 0.5);
+      } else {
+        // up with the ball held at his chest, turning upfield
+        gk.athlete.setCarryPose?.(true);
+        let d = Math.atan2(attackDir, 0) - gk.facingYaw;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        gk.facingYaw += d * Math.min(1, dt * 5);
+        gk.athlete.root.rotation.y = gk.facingYaw;
+      }
+      if (gk.gkPhaseTimer <= 0) gk.athlete.setCarryPose?.(false);
 
-      // Keep caught ball physically cradled in the keeper's gloves as he rises from the turf/dive!
+      // The caught ball stays in his gloves through the dive, on the grass and while he gets up
+      const held = new THREE.Vector3();
+      if (gk.athlete.getHeldBallPoint?.(held)) {
+        ball.position.set(held.x, Math.max(ball.radius, held.y), held.z);
+        ball.velocity.set(0, 0, 0);
+        ball.spin.set(0, 0, 0);
+      }
       const riseProgress = Math.max(0, Math.min(1, 1 - gk.gkPhaseTimer / 0.78));
       const startH =
         gk.gkSavedClip === 'KeeperSaveLowCenter' ||
@@ -1818,13 +1921,15 @@ export class MatchEngine {
           ? 1.55
           : 1.08;
       const holdY = startH + (1.12 - startH) * riseProgress + gk.airborneY * 0.75;
-      ball.position.set(
-        gk.position.x + Math.sin(gk.facingYaw) * 0.42,
-        Math.max(ball.radius, holdY),
-        gk.position.z + Math.cos(gk.facingYaw) * 0.42
-      );
-      ball.velocity.set(0, 0, 0);
-      ball.spin.set(0, 0, 0);
+      if (!gk.athlete.getHeldBallPoint) {
+        ball.position.set(
+          gk.position.x + Math.sin(gk.facingYaw) * 0.42,
+          Math.max(ball.radius, holdY),
+          gk.position.z + Math.cos(gk.facingYaw) * 0.42
+        );
+        ball.velocity.set(0, 0, 0);
+        ball.spin.set(0, 0, 0);
+      }
 
       if (gk.gkPhaseTimer <= 0) {
         // A free team-mate close by gets the ball thrown to him; otherwise the keeper punts it upfield.
@@ -2000,14 +2105,9 @@ export class MatchEngine {
 
     const distBallFromGoalX = Math.abs(ball.position.x - ownGoalX);
     const curClip = gk.athlete.currentClip;
-    const isPerformingSaveClip =
-      curClip === 'DiveLeft' ||
-      curClip === 'DiveRight' ||
-      curClip === 'KeeperDiveLowLeft' ||
-      curClip === 'KeeperDiveLowRight' ||
-      curClip === 'KeeperSaveLowCenter' ||
-      curClip === 'KeeperCatchChest' ||
-      curClip === 'KeeperJumpHigh';
+    // getting up off the grass: no saves, no running, until he is on his feet
+    const gettingUp = GK_GETUP_CLIPS.has(curClip);
+    const isPerformingSaveClip = GK_SAVE_CLIPS.has(curClip) || gettingUp;
 
     // 1. Dynamic Goal-Mouth Arc + Smooth Grounded Lateral Footwork
     const arcAdvance = Math.min(4.2, 1.35 + distBallFromGoalX * 0.052);
@@ -2049,33 +2149,66 @@ export class MatchEngine {
       nearestOppToBall > 0.75 &&
       gkDistToBall < nearestOppToBall + 2.5 &&
       gkDistToBall <= nearestMateToBall + 1.0;
-    if (speedTowardGoal > 4.0 && distBallFromGoalX < 32) {
-      const savePlaneX = ownGoalX + attackDir * 0.95;
-      const tHit = Math.abs((savePlaneX - ball.position.x) / ball.velocity.x);
-      if (tHit > 0.02 && tHit < 1.18) {
-        const predZ = ball.position.z + ball.velocity.z * tHit;
-        const predY = Math.max(
-          0.14,
-          ball.position.y + ball.velocity.y * tHit - 0.5 * 9.81 * tHit * tHit
-        );
+    // A shot (or loose ball) coming at goal: where will it cross the line the keeper stands on? Simulated with the
+    // ball's real drag and curl, at his own depth (he may be off his line).
+    const ballFree = ballHorizSpeed > 9 || nearestOppToBall > 1.2;
+    if (speedTowardGoal > 4.0 && distBallFromGoalX < 32 && ballFree && !gettingUp) {
+      const goalPlaneX = ownGoalX + attackDir * 0.95;
+      const gkDepth = (gk.position.x - ownGoalX) * attackDir;
+      const savePlaneX =
+        gkDepth > 0.95 && (ball.position.x - gk.position.x) * attackDir > 0.5 ? gk.position.x : goalPlaneX;
+      const cross = this.ball.predictPlaneCrossing(savePlaneX, 1.4);
+      if (cross && cross.t > 0.02 && Math.abs(cross.z) < GOAL_WIDTH / 2 + 1.5 && cross.y < GOAL_HEIGHT + 1.15) {
+        const tHit = cross.t;
+        const predY = Math.max(0.14, cross.y);
+        const predZ = cross.z;
+        interceptingShot = true;
+        const clampedZ = Math.max(-GOAL_WIDTH / 2 - 0.25, Math.min(GOAL_WIDTH / 2 + 0.25, predZ));
+        gk.targetPos.set(savePlaneX, 0, clampedZ);
+        // sideways offset in his own frame (+ = his right)
+        const fx = Math.sin(gk.facingYaw);
+        const fz = Math.cos(gk.facingYaw);
+        const rx = -fz;
+        const rz = fx;
+        const lat = (savePlaneX - gk.position.x) * rx + (predZ - gk.position.z) * rz;
 
-        if (Math.abs(predZ) < GOAL_WIDTH / 2 + 1.50 && predY < GOAL_HEIGHT + 1.15) {
-          interceptingShot = true;
-          const clampedZ = Math.max(-GOAL_WIDTH / 2 - 0.25, Math.min(GOAL_WIDTH / 2 + 0.25, predZ));
-          gk.targetPos.set(savePlaneX, 0, clampedZ);
-          const dz = clampedZ - gk.position.z;
-
-          // Trigger exact height-matched save animation right as ball approaches within reaction window!
-          if (gk.actionCooldown <= 0 && !isPerformingSaveClip && tHit < 0.62) {
-            const choice = this.pickGoalkeeperSaveClip(predY, dz, attackDir);
-            const diveScale = choice.diveBurst + (gk.profile.attributes.diving / 100) * 2.4;
-            gk.athlete.setClip(choice.clip, 1.06, true);
+        if (gk.actionCooldown <= 0 && !isPerformingSaveClip) {
+          const choice = this.pickGoalkeeperSaveClip(predY, lat);
+          const timing = GK_SAVE_REACH[choice.clip] ?? { peak: 0.4, reach: 0 };
+          const peakS = timing.peak / GK_SAVE_CLIP_SPEED;
+          // decide now whether this one is saved, so a beaten keeper still makes the dive and just misses
+          let roll = this.gkShotRolls.get(gk.profile.id);
+          if (!roll || this.matchSecondsElapsed > roll.until) {
+            const chance = this.computeSaveChance(gk, ball.velocity.length(), { y: predY, z: predZ });
+            roll = { until: this.matchSecondsElapsed + tHit + 0.6, saved: Math.random() < chance, chance };
+            this.gkShotRolls.set(gk.profile.id, roll);
+          }
+          // beaten by a shot within his reach: he goes late, timed so his gloves are still ~0.65 m short when it
+          // passes (a clean miss, now and then a touch); otherwise he goes so his gloves meet the ball
+          const lateReaction = !roll.saved && Math.abs(lat) < timing.reach + 0.3;
+          // (never later than 0.12 s before it arrives, or the moment falls between two frames and he just stands)
+          const goAt = lateReaction
+            ? Math.max(0.12, peakS * Math.max(0.15, Math.min(0.8, (Math.abs(lat) - 0.65) / Math.max(0.5, timing.reach))))
+            : peakS;
+          if (tHit <= goAt) {
+            const startAt = Math.max(0, Math.min(timing.peak * 0.7, (peakS - tHit) * GK_SAVE_CLIP_SPEED));
+            if (gk.athlete.setClipAt) gk.athlete.setClipAt(choice.clip, startAt, GK_SAVE_CLIP_SPEED, true);
+            else gk.athlete.setClip(choice.clip, GK_SAVE_CLIP_SPEED, true);
             gk.gkSavedClip = choice.clip;
-            if (choice.jumpVelY > 0) {
-              gk.airborneVelY = choice.jumpVelY;
-            }
-            gk.velocity.z = Math.sign(dz) * Math.min(diveScale, Math.abs(dz) * 3.8);
-            gk.velocity.x = attackDir * 0.55;
+            if (choice.jumpVelY > 0) gk.airborneVelY = choice.jumpVelY;
+            // push off sideways so the gloves (timing.reach out at the peak) arrive where the ball crosses
+            const tArrive = Math.max(0.08, tHit);
+            const glide = (1 - Math.exp(-GK_DIVE_DAMPING * tArrive)) / GK_DIVE_DAMPING;
+            const maxPush = choice.diveBurst + (gk.profile.attributes.diving / 100) * 2.4;
+            let need = Math.abs(lat) - (timing.reach > 0 ? timing.reach - 0.25 : 0);
+            if (!roll.saved && timing.reach > 0) need -= 0.6 + Math.random() * 0.5; // falls just short
+            need = Math.max(timing.reach > 0 ? -0.35 : -0.2, need);
+            const push = lateReaction ? 0 : Math.min(maxPush, need / glide);
+            // out of reach even at full stretch: it goes in whatever the roll said
+            if (need > maxPush * glide + 0.15) roll.saved = false;
+            const side = Math.sign(lat) || 1;
+            gk.velocity.x = rx * side * push + fx * 0.55;
+            gk.velocity.z = rz * side * push + fz * 0.55;
             gk.actionCooldown = 0.98;
             this.stadium.notifyCameraMoment('gk_action', gk.position);
           }
@@ -2102,10 +2235,13 @@ export class MatchEngine {
     }
 
     if (isPerformingSaveClip) {
-      gk.velocity.multiplyScalar(Math.max(0, 1 - 2.6 * dt));
+      gk.velocity.multiplyScalar(Math.max(0, 1 - (gettingUp ? 9 : GK_DIVE_DAMPING) * dt));
     } else {
       const diff = new THREE.Vector3().subVectors(gk.targetPos, gk.position).setY(0);
-      const gkSpeed = (5.6 + (gk.profile.attributes.reflexes / 100) * 3.0) * (looseRush ? 1.18 : 1.0);
+      // with a shot on its way he only has time for a quick set step before the dive
+      const gkSpeed = interceptingShot
+        ? 2.6
+        : (5.6 + (gk.profile.attributes.reflexes / 100) * 3.0) * (looseRush ? 1.18 : 1.0);
       if (diff.length() > 0.14) {
         const stepV = diff.normalize().multiplyScalar(Math.min(gkSpeed, diff.length() * 6.4));
         gk.velocity.x += (stepV.x - gk.velocity.x) * Math.min(1, 13 * dt);
@@ -2144,9 +2280,10 @@ export class MatchEngine {
       (speedTowardGoal > -0.65 || looseRush) &&
       horizDist < (looseRush && !isPerformingSaveClip ? Math.max(1.05, saveReach * 0.8) : saveReach) &&
       // a shot is only met when it actually arrives at the keeper (no catching it from 2 m in front)
-      (!isRealShot || Math.abs(ball.position.x - gk.position.x) < 1.1) &&
+      (!isRealShot || (Math.abs(ball.position.x - gk.position.x) < 1.1 && this.ballMeetsKeeperBody(gk, 0.75, 0.5))) &&
       ball.position.y < highReach &&
-      (gk.actionCooldown <= 0 || isPerformingSaveClip || looseRush);
+      (gk.actionCooldown <= 0 || isPerformingSaveClip || looseRush) &&
+      !gettingUp;
 
     if (canInterceptIncoming && isRealShot) {
       let roll = this.gkShotRolls.get(gk.profile.id);
@@ -2154,7 +2291,15 @@ export class MatchEngine {
         roll = { until: this.matchSecondsElapsed + 1.1, saved: Math.random() < this.computeSaveChance(gk, incomingNow) };
         this.gkShotRolls.set(gk.profile.id, roll);
       }
-      if (!roll.saved) canInterceptIncoming = false; // beaten: the dive is there, the ball goes past him
+      if (!roll.saved) {
+        // beaten: the dive is there, the ball goes past him
+        canInterceptIncoming = false;
+        if (!roll.touched && this.ballMeetsKeeperBody(gk)) {
+          roll.touched = true;
+          this.squirmPastKeeper(gk, ownGoalX);
+          gk.gkKickImmunity = Math.max(gk.gkKickImmunity, 0.7); // no gathering it on the line: it is in
+        }
+      }
     }
 
     if (canInterceptIncoming) {
@@ -2176,8 +2321,10 @@ export class MatchEngine {
           gk.athlete.setClip(pickClip, 1.15, true);
           gk.gkSavedClip = pickClip;
         } else {
-          const dzSave = ball.position.z - gk.position.z;
-          const choice = this.pickGoalkeeperSaveClip(ball.position.y, dzSave, attackDir);
+          const latSave =
+            (ball.position.x - gk.position.x) * -Math.cos(gk.facingYaw) +
+            (ball.position.z - gk.position.z) * Math.sin(gk.facingYaw);
+          const choice = this.pickGoalkeeperSaveClip(ball.position.y, latSave);
           gk.athlete.setClip(choice.clip, 1.08, true);
           gk.gkSavedClip = choice.clip;
           if (choice.jumpVelY > 0) {
@@ -3196,7 +3343,13 @@ export class MatchEngine {
     const mustFaceBall = isGK || speed <= 0.85 || activeCloseJockey;
 
     let sharpTurnDelta = 0;
-    if (!mustFaceBall && speed > 0.85) {
+    // a keeper diving, lying, getting up or holding a caught ball keeps the direction he dived in (turning to
+    // the ball spun him round in mid-air once it was past him); HOLDING_SAVE turns him itself
+    const gkBodyLocked =
+      isGK && (GK_SAVE_CLIPS.has(cur) || GK_GETUP_CLIPS.has(cur) || ent.gkPhase === 'HOLDING_SAVE');
+    if (gkBodyLocked) {
+      // keep facingYaw
+    } else if (!mustFaceBall && speed > 0.85) {
       const targetYaw = Math.atan2(ent.velocity.x, ent.velocity.z);
       let diff = targetYaw - ent.facingYaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -4307,6 +4460,21 @@ export class MatchEngine {
         ent.athlete.setAirborneOffset(ent.airborneY);
       }
 
+      // A keeper still diving, lying on the grass or getting up finishes that first; the restart used to stand
+      // him up in a single frame (a parry out for a corner, a shot wide for a goal kick). Then he walks to his spot.
+      const gkClip = ent.athlete.currentClip;
+      if (
+        ent.slot.role === 'GK' &&
+        ent.athlete.isOneShotActive &&
+        (GK_SAVE_CLIPS.has(gkClip) || GK_GETUP_CLIPS.has(gkClip))
+      ) {
+        ent.velocity.multiplyScalar(Math.max(0, 1 - 6 * dt));
+        ent.position.x += ent.velocity.x * dt;
+        ent.position.z += ent.velocity.z * dt;
+        ent.athlete.root.position.copy(ent.position);
+        ent.athlete.update(dt, sp.spot);
+        continue;
+      }
       // Fouled victim stays flat on the grass struggling/writhing in pain for ~3.45 full seconds, then gingerly rises!
       if (ent.profile.id === sp.victimId && sp.elapsed < 3.55) {
         ent.velocity.set(0, 0, 0);

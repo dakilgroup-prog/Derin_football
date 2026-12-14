@@ -136,6 +136,60 @@ export class BallPhysics {
     this.lastTouchTeam = team;
   }
 
+  /**
+   * Where the ball will cross the plane x = planeX, simulated with the same gravity, drag, Magnus curl,
+   * spin decay and turf bounce as step() (no posts, players or net). Null if it does not get there in maxT.
+   */
+  public predictPlaneCrossing(planeX: number, maxT = 1.6): { t: number; y: number; z: number } | null {
+    let px = this.position.x, py = this.position.y, pz = this.position.z;
+    let vx = this.velocity.x, vy = this.velocity.y, vz = this.velocity.z;
+    let sx = this.spin.x, sy = this.spin.y, sz = this.spin.z;
+    const side = Math.sign(planeX - px);
+    if (side === 0) return { t: 0, y: py, z: pz };
+    if (vx * side <= 0.05) return null;
+    const h = 1 / 240;
+    for (let t = 0; t < maxT; t += h) {
+      const speed = Math.hypot(vx, vy, vz);
+      vy += this.gravity * h;
+      if (speed > 0.01) {
+        const k = -this.airDrag * speed * h;
+        vx += vx * k;
+        vy += vy * k;
+        vz += vz * k;
+        const m = this.magnusCoeff * h;
+        const mx = (sy * vz - sz * vy) * m;
+        const my = (sz * vx - sx * vz) * m;
+        const mz = (sx * vy - sy * vx) * m;
+        vx += mx;
+        vy += my;
+        vz += mz;
+      }
+      const nx = px + vx * h;
+      if ((nx - planeX) * side >= 0) {
+        const f = (planeX - px) / (nx - px || 1e-6);
+        return { t: t + h * f, y: py + vy * h * f, z: pz + vz * h * f };
+      }
+      px = nx;
+      py += vy * h;
+      pz += vz * h;
+      if (py <= this.radius) {
+        py = this.radius;
+        vy = vy < -0.45 ? -vy * this.grassRestitution : 0;
+        const hs = Math.hypot(vx, vz);
+        if (hs > 0.005) {
+          const r = Math.max(0, hs - this.rollingFriction * h) / hs;
+          vx *= r;
+          vz *= r;
+        }
+      }
+      const decay = Math.max(0, 1 - 1.4 * h);
+      sx *= decay;
+      sy *= decay;
+      sz *= decay;
+    }
+    return null;
+  }
+
   public step(dt: number, homeAttacksPositiveX: boolean): BoundaryEvent | null {
     this.touchlineGrace = Math.max(0, this.touchlineGrace - dt);
     const subSteps = 4;

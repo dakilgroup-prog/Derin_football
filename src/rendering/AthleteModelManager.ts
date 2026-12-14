@@ -51,7 +51,27 @@ export type AnimClipName =
   | 'DiveLeft'
   | 'DiveRight'
   | 'CallForBall'
-  | 'Celebrate';
+  | 'Celebrate'
+  | 'KeeperGetUpLeft'
+  | 'KeeperGetUpRight'
+  | 'KeeperGetUpLowLeft'
+  | 'KeeperGetUpLowRight'
+  | 'KeeperGetUpCenter';
+
+/**
+ * Keeper saves that end on the grass: the GLB clip is cut where he lands (its own 0.2 s stand-up looked like
+ * a jump cut), he lies there for `delay` s, then the get-up clip built in buildKeeperRecoveryClips() plays.
+ */
+const KEEPER_RECOVERY: Partial<
+  Record<AnimClipName, { cutAt: number; getUp: AnimClipName; delay: number; fallTo?: AnimClipName; fallS?: number }>
+> = {
+  // the high dive lands half on his side: it then falls flat (fallS) into the low dive's lying pose
+  DiveLeft: { cutAt: 0.74, getUp: 'KeeperGetUpLeft', delay: 0.22, fallTo: 'KeeperDiveLowLeft', fallS: 0.2 },
+  DiveRight: { cutAt: 0.74, getUp: 'KeeperGetUpRight', delay: 0.22, fallTo: 'KeeperDiveLowRight', fallS: 0.2 },
+  KeeperDiveLowLeft: { cutAt: 0.69, getUp: 'KeeperGetUpLowLeft', delay: 0.3 },
+  KeeperDiveLowRight: { cutAt: 0.69, getUp: 'KeeperGetUpLowRight', delay: 0.3 },
+  KeeperSaveLowCenter: { cutAt: 0.58, getUp: 'KeeperGetUpCenter', delay: 0.18 },
+};
 
 const PALM_BONES = [
   'mixamorigLeftHand',
@@ -149,6 +169,127 @@ export class AthleteModelManager {
   private texLoader = new THREE.TextureLoader();
   private baseScene: THREE.Group | null = null;
   private animations: Map<string, THREE.AnimationClip> = new Map();
+
+  /** Pose of a clip at time t: one value array per track (every GLB clip has the same tracks in the same order). */
+  private sampleClipPose(clip: THREE.AnimationClip, t: number): Float32Array[] {
+    const tt = Math.max(0, Math.min(clip.duration, t));
+    return clip.tracks.map((tr) => {
+      const interp = tr.InterpolantFactoryMethodLinear(new Float32Array(tr.getValueSize()));
+      return Float32Array.from(interp.evaluate(tt) as ArrayLike<number>);
+    });
+  }
+
+  /** Blend two poses: quaternions slerped (shortest arc), positions lerped. */
+  private blendPoses(tracks: THREE.KeyframeTrack[], a: Float32Array[], b: Float32Array[], w: number): Float32Array[] {
+    const qa = new THREE.Quaternion();
+    const qb = new THREE.Quaternion();
+    return tracks.map((tr, i) => {
+      const out = new Float32Array(a[i].length);
+      if (tr instanceof THREE.QuaternionKeyframeTrack) {
+        qa.fromArray(a[i]);
+        qb.fromArray(b[i]);
+        qa.slerp(qb, w).toArray(out);
+      } else {
+        for (let k = 0; k < out.length; k++) out[k] = a[i][k] + (b[i][k] - a[i][k]) * w;
+      }
+      return out;
+    });
+  }
+
+  /** Build a clip from per-sample poses (30 a second), keeping the template's track names and types. */
+  private clipFromSamples(name: string, template: THREE.AnimationClip, samples: { t: number; pose: Float32Array[] }[]): THREE.AnimationClip {
+    const n = samples.length;
+    const times = new Float32Array(samples.map((k) => k.t));
+    const tracks = template.tracks.map((tr, i) => {
+      const size = tr.getValueSize();
+      const v = new Float32Array(n * size);
+      samples.forEach((k, s) => v.set(k.pose[i], s * size));
+      return tr instanceof THREE.QuaternionKeyframeTrack
+        ? new THREE.QuaternionKeyframeTrack(tr.name, times, v)
+        : new THREE.VectorKeyframeTrack(tr.name, times, v);
+    });
+    return new THREE.AnimationClip(name, samples[n - 1].t, tracks);
+  }
+
+  /** A clip through timed key poses, eased over the whole move: slow off the grass, quick through the middle, soft into the stance. */
+  private bakePoseClip(name: string, template: THREE.AnimationClip, keys: { t: number; pose: Float32Array[] }[]): THREE.AnimationClip {
+    const total = keys[keys.length - 1].t;
+    const n = Math.max(2, Math.round(total * 30) + 1);
+    const samples = [];
+    for (let s = 0; s < n; s++) {
+      const t = (s / (n - 1)) * total;
+      const u = t / total;
+      const te = u * u * (3 - 2 * u) * 0.6 * total + t * 0.4;
+      let k = 0;
+      while (k < keys.length - 2 && te > keys[k + 1].t) k++;
+      const span = Math.max(1e-4, keys[k + 1].t - keys[k].t);
+      const w = Math.max(0, Math.min(1, (te - keys[k].t) / span));
+      samples.push({ t, pose: this.blendPoses(template.tracks, keys[k].pose, keys[k + 1].pose, w) });
+    }
+    return this.clipFromSamples(name, template, samples);
+  }
+
+  /**
+   * Keeper get-ups, made from poses already in the GLB: lying where the dive landed -> rolled onto one knee
+   * (low centre save, knee down) -> pushing up off the knee (end of the foul fall) -> ready stance.
+   * The dives themselves are cut where he lands (KEEPER_RECOVERY).
+   */
+  private buildKeeperRecoveryClips(): void {
+    const ready = this.animations.get('KeeperReady');
+    const kneel = this.animations.get('KeeperSaveLowCenter');
+    const fall = this.animations.get('PlayerFallFoul');
+    if (!ready || !kneel || !fall) return;
+    const same = (c: THREE.AnimationClip) =>
+      c.tracks.length === ready.tracks.length && c.tracks.every((t, i) => t.name === ready.tracks[i].name);
+    if (![kneel, fall].every(same)) return;
+    const readyPose = this.sampleClipPose(ready, 0);
+    const kneelPose = this.sampleClipPose(kneel, 0.29);
+    const risePose = this.sampleClipPose(fall, 3.2);
+    const names = Object.keys(KEEPER_RECOVERY) as AnimClipName[];
+    // every lying pose first, from the uncut clips
+    const landed = new Map<AnimClipName, Float32Array[]>();
+    for (const n of names) {
+      const c = this.animations.get(n);
+      if (c && same(c)) landed.set(n, this.sampleClipPose(c, KEEPER_RECOVERY[n]!.cutAt));
+    }
+    for (const diveName of names) {
+      const rec = KEEPER_RECOVERY[diveName]!;
+      const dive = this.animations.get(diveName);
+      const landPose = landed.get(diveName);
+      if (!dive || !landPose || rec.cutAt >= dive.duration) continue;
+      const fallPose = rec.fallTo ? landed.get(rec.fallTo) : undefined;
+      const lying = fallPose ?? landPose;
+      const keys =
+        diveName === 'KeeperSaveLowCenter'
+          ? [
+              { t: 0, pose: lying },
+              { t: 0.38, pose: risePose },
+              { t: 0.72, pose: readyPose },
+            ]
+          : [
+              { t: 0, pose: lying },
+              { t: 0.42, pose: kneelPose },
+              { t: 0.74, pose: risePose },
+              { t: 1.05, pose: readyPose },
+            ];
+      this.animations.set(rec.getUp, this.bakePoseClip(rec.getUp, ready, keys));
+      const n = Math.max(2, Math.round(rec.cutAt * 30) + 1);
+      const cut = [];
+      for (let s = 0; s < n; s++) {
+        const t = (s / (n - 1)) * rec.cutAt;
+        cut.push({ t, pose: this.sampleClipPose(dive, t) });
+      }
+      if (fallPose && rec.fallS) {
+        // dropping flat onto the grass: accelerating, like a fall
+        const m = Math.max(2, Math.round(rec.fallS * 30));
+        for (let s = 1; s <= m; s++) {
+          const u = s / m;
+          cut.push({ t: rec.cutAt + u * rec.fallS, pose: this.blendPoses(dive.tracks, landPose, fallPose, u * u) });
+        }
+      }
+      this.animations.set(diveName, this.clipFromSamples(diveName, dive, cut));
+    }
+  }
 
   private skinTextures = new Map<string, THREE.Texture>();
   private eyeTextures = new Map<string, THREE.Texture>();
@@ -278,6 +419,7 @@ export class AthleteModelManager {
         // Built-in retargeted optical mocap clips active
       }
 
+      this.buildKeeperRecoveryClips();
       this.loaded = true;
     } catch (err) {
       console.warn('Photoreal GLB load warning:', err);
@@ -1132,6 +1274,11 @@ export class AthleteModelManager {
         'DiveRight',
         'CallForBall',
         'Celebrate',
+        'KeeperGetUpLeft',
+        'KeeperGetUpRight',
+        'KeeperGetUpLowLeft',
+        'KeeperGetUpLowRight',
+        'KeeperGetUpCenter',
       ];
       for (const name of clipNames) {
         const clip = this.animations.get(name);
@@ -1336,6 +1483,9 @@ export class AthleteModelManager {
       gestures.carry = on;
     };
     let oneShotReturnTimer = 0;
+    // a keeper lying after a dive: the get-up clip that follows, and how long he stays down first
+    let followClip: AnimClipName | null = null;
+    let followTimer = 0;
     // the time scale the game asked for (its sign: the walk clip runs backwards for a backstep)
     let requestedScale = 1;
     // measured ground speed of the root (m/s) and the locomotion clip shown instead of a standing pose while moving
@@ -1379,6 +1529,11 @@ export class AthleteModelManager {
       'DiveRight',
       'CallForBall',
       'Celebrate',
+      'KeeperGetUpLeft',
+      'KeeperGetUpRight',
+      'KeeperGetUpLowLeft',
+      'KeeperGetUpLowRight',
+      'KeeperGetUpCenter',
     ];
     const initialClip: AnimClipName = isGK && actions.KeeperReady ? 'KeeperReady' : 'Idle';
     let currentClip: AnimClipName = initialClip;
@@ -1419,6 +1574,8 @@ export class AthleteModelManager {
         : 'Idle';
       const nextAct = actions[resolvedClip];
       if (!nextAct) return;
+      followClip = null;
+      followTimer = 0;
 
       const effSpeed = resolvedClip === 'Idle' ? speedScale * idleTempoJitter : speedScale;
       requestedScale = effSpeed;
@@ -1611,8 +1768,18 @@ export class AthleteModelManager {
       if (oneShotReturnTimer > 0) {
         oneShotReturnTimer -= dt;
         if (oneShotReturnTimer <= 0) {
-          setClip(isGK ? 'KeeperReady' : 'Idle', 1.0, false);
+          const rec = KEEPER_RECOVERY[currentClip];
+          if (rec && actions[rec.getUp]) {
+            // stay down on the grass for a moment, then get up
+            followClip = rec.getUp;
+            followTimer = rec.delay;
+          } else {
+            setClip(isGK ? 'KeeperReady' : 'Idle', 1.0, false);
+          }
         }
+      } else if (followClip) {
+        followTimer -= dt;
+        if (followTimer <= 0) setClip(followClip, 1.0, true);
       }
 
       // Head tracking toward the ball (or the camera in the inspector), applied over the animated pose:
@@ -1682,7 +1849,7 @@ export class AthleteModelManager {
         return currentClip;
       },
       get isOneShotActive() {
-        return oneShotReturnTimer > 0;
+        return oneShotReturnTimer > 0 || followClip !== null;
       },
       headBone,
       speechSprite,
