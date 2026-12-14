@@ -13,6 +13,15 @@ import { CameraMode, LightingPreset } from '../types/game';
 
 export const PITCH_LENGTH = 105;
 export const PITCH_WIDTH = 68;
+/**
+ * The stadium bowl (arena model, seats, spectators, roof flags) is stretched by this much horizontally around the
+ * pitch: unscaled, its wall stood ~5.8 m behind the lines and ~2.6 m from the corner flags, so a corner taker ended
+ * up in the stands. Scaled: ~12 m behind the touchlines, ~15 m behind the goal lines, ~7 m from the corners.
+ */
+const BOWL_SCALE = 1.16;
+/** Pitch-side ad boards: distance from the touchlines and from the goal lines (m). */
+const BOARD_SIDE_GAP = 5.5;
+const BOARD_END_GAP = 6.0;
 export const GOAL_WIDTH = 7.32;
 export const GOAL_HEIGHT = 2.44;
 export const GOAL_DEPTH = 2.2;
@@ -1140,38 +1149,61 @@ export class StadiumRenderer {
   }
 
   private buildPitchSideFurniture(): void {
-    // Rotating LED advertising boards (DERIN FIELD + fictional sponsors), 1.25 m tall
+    // Rotating LED advertising boards (DERIN FIELD + fictional sponsors), 1.25 m tall, with room to run behind
+    // the lines (a corner or throw-in taker stands there); angled boards close the corners inside the bowl.
     this.adBoards = new PitchAdBoards();
     const y = AD_BOARD_HEIGHT / 2;
-    const bz = PITCH_WIDTH / 2 + 3.1;
-    const bx = PITCH_LENGTH / 2 + 4.1;
-    // Leave a clean 7.2m central walk-out opening on the North LED board directly in front of the Players' Tunnel!
-    const halfSpan = (PITCH_LENGTH + 8.4 - 7.2) * 0.5;
-    const nbLeft = this.adBoards.createBoard(halfSpan, '+z');
-    nbLeft.position.set(-(3.6 + halfSpan * 0.5), y, -bz);
-    const nbRight = this.adBoards.createBoard(halfSpan, '+z');
-    nbRight.position.set(3.6 + halfSpan * 0.5, y, -bz);
-    const sb = this.adBoards.createBoard(PITCH_LENGTH + 8.4, '-z');
-    sb.position.set(0, y, bz + 1.5);
-    const wb = this.adBoards.createBoard(PITCH_WIDTH + 6.4, '+x');
+    const bz = PITCH_WIDTH / 2 + BOARD_SIDE_GAP; // side boards (z = ±bz)
+    const bx = PITCH_LENGTH / 2 + BOARD_END_GAP; // end boards (x = ±bx)
+    const sideEndX = PITCH_LENGTH / 2 + 2.5; // side boards stop here...
+    const endEndZ = PITCH_WIDTH / 2 + 1.5; // ...end boards here, and a corner board joins the two
+    const gap = 3.6; // half of the walk-out opening in front of the players' tunnel (north side)
+    const northLen = sideEndX - gap;
+    const nbLeft = this.adBoards.createBoard(northLen, '+z');
+    nbLeft.position.set(-(gap + northLen / 2), y, -bz);
+    const nbRight = this.adBoards.createBoard(northLen, '+z');
+    nbRight.position.set(gap + northLen / 2, y, -bz);
+    const sb = this.adBoards.createBoard(sideEndX * 2, '-z');
+    sb.position.set(0, y, bz);
+    const wb = this.adBoards.createBoard(endEndZ * 2, '+x');
     wb.position.set(-bx, y, 0);
-    const eb = this.adBoards.createBoard(PITCH_WIDTH + 6.4, '-x');
+    const eb = this.adBoards.createBoard(endEndZ * 2, '-x');
     eb.position.set(bx, y, 0);
     this.scene.add(nbLeft, nbRight, sb, wb, eb);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const ax = sx * sideEndX, az = sz * bz; // end of the side board
+        const cx = sx * bx, cz = sz * endEndZ; // end of the end board
+        const len = Math.hypot(cx - ax, cz - az);
+        const corner = this.adBoards.createBoard(len + 0.2, '+z');
+        corner.position.set((ax + cx) / 2, y, (az + cz) / 2);
+        // its screen (+z) turned to face the pitch: the normal of the joining line that points inwards
+        let nx = -(cz - az), nz = cx - ax;
+        if (nx * corner.position.x + nz * corner.position.z > 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        corner.rotation.y = Math.atan2(nx, nz);
+        this.scene.add(corner);
+      }
+    }
 
-    // Dark rubberized technical walk-out mat leading from the North Players' Tunnel to the touchline (no bright blue/gold!)
-    const carpetGeom = new THREE.PlaneGeometry(4.2, 6.2);
+    // Dark rubberized walk-out mat from the North Players' Tunnel (in the bowl wall) to the touchline
+    const tunnelZ = (PITCH_WIDTH / 2 + 5.8) * BOWL_SCALE;
+    const carpetLen = tunnelZ - PITCH_WIDTH / 2 - 0.3;
+    const carpetGeom = new THREE.PlaneGeometry(4.2, carpetLen);
     carpetGeom.rotateX(-Math.PI / 2);
     const carpetMat = new THREE.MeshStandardMaterial({
       color: 0x1e2430,
       roughness: 0.90,
     });
     const tunnelCarpet = new THREE.Mesh(carpetGeom, carpetMat);
-    tunnelCarpet.position.set(0, 0.012, -(PITCH_WIDTH / 2 + 3.1));
+    tunnelCarpet.position.set(0, 0.012, -(PITCH_WIDTH / 2 + 0.3 + carpetLen / 2));
     tunnelCarpet.receiveShadow = true;
     this.scene.add(tunnelCarpet);
 
-    // Polycarbonate Touchline Team Dugouts flanking the North Players' Tunnel (directly visible in Broadcast view!)
+    // Polycarbonate team dugouts on either side of the tunnel, behind the boards (nothing between the boards and
+    // the touchline for a player to run through)
     const polyGlass = new THREE.MeshPhysicalMaterial({
       color: 0x94a3b8,
       transparent: true,
@@ -1185,7 +1217,7 @@ export class StadiumRenderer {
 
     for (const xPos of [-13.5, 13.5]) {
       const shelter = new THREE.Group();
-      shelter.position.set(xPos, 0, -(PITCH_WIDTH / 2 + 2.15));
+      shelter.position.set(xPos, 0, -(bz + 1.45));
       // Face +Z toward the pitch!
       shelter.rotation.y = Math.PI;
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.4, 2.15, 1.8), polyGlass);
@@ -1203,9 +1235,9 @@ export class StadiumRenderer {
       this.scene.add(shelter);
     }
 
-    // 4th Official VAR Monitor Stand & Technical Table right outside the Players' Tunnel
+    // 4th Official VAR Monitor Stand & Technical Table beside the tunnel opening, behind the boards
     const varStand = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 0.45), steelMat);
-    varStand.position.set(0, 0.58, -(PITCH_WIDTH / 2 + 1.4));
+    varStand.position.set(gap + 2.0, 0.58, -(bz + 0.8));
     varStand.castShadow = true;
     this.scene.add(varStand);
   }
@@ -1305,8 +1337,8 @@ export class StadiumRenderer {
     const numRoofFlags = 16;
     for (let i = 0; i < numRoofFlags; i++) {
       const ang = (i / numRoofFlags) * Math.PI * 2;
-      const rx = Math.cos(ang) * 82.0;
-      const rz = Math.sin(ang) * 64.0;
+      const rx = Math.cos(ang) * 82.0 * BOWL_SCALE;
+      const rz = Math.sin(ang) * 64.0 * BOWL_SCALE;
       const ry = 25.8;
 
       const rPole = new THREE.Mesh(roofPoleGeom, poleMat);
@@ -1424,6 +1456,7 @@ export class StadiumRenderer {
           }
         }
       });
+      arenaGltf.scene.scale.set(BOWL_SCALE, 1, BOWL_SCALE);
       this.scene.add(arenaGltf.scene);
 
       // 2. Load Sculpted 3D UEFA Stadium Bucket Seats (14,975 physical 3D chairs casting & receiving real shadows!)
@@ -1452,6 +1485,10 @@ export class StadiumRenderer {
       ]);
 
       const allChairs = (await allChairsRes.json()) as SeatTuple[];
+      for (const c of allChairs) {
+        c[0] *= BOWL_SCALE;
+        c[2] *= BOWL_SCALE;
+      }
       let seatGeom: THREE.BufferGeometry | null = null;
       seatGltf.scene.traverse((ch) => {
         if ((ch as THREE.Mesh).isMesh && !seatGeom) {
@@ -1555,6 +1592,10 @@ export class StadiumRenderer {
 
       const manifest = (await manifestRes.json()) as { archetypes: ArchetypeSpec[] };
       const seats = (await seatsRes.json()) as SeatTuple[];
+      for (const c of seats) {
+        c[0] *= BOWL_SCALE;
+        c[2] *= BOWL_SCALE;
+      }
 
       // Shared deduplicated texture cache across all multi-map PBR textures
       const crowdTexCache = new Map<string, Promise<THREE.Texture>>();

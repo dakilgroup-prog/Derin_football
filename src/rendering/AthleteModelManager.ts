@@ -53,6 +53,38 @@ export type AnimClipName =
   | 'CallForBall'
   | 'Celebrate';
 
+const PALM_BONES = [
+  'mixamorigLeftHand',
+  'mixamorigLeftHandMiddle1',
+  'mixamorigRightHand',
+  'mixamorigRightHandMiddle1',
+];
+
+/**
+ * Stride speed (m/s) of each locomotion clip at time scale 1: update() scales the clip to how fast the player
+ * really moves, so the feet keep up whatever moved him (open play, set pieces, collisions, scripted walks).
+ */
+const STRIDE_SPEED: Partial<Record<AnimClipName, number>> = {
+  Walk: 1.32,
+  Jog: 3.3,
+  Sprint: 4.85,
+  Dribble: 3.85,
+  KeeperShuffle: 2.2,
+  Jockey: 1.8,
+};
+/** Standing poses: a player moved while in one of these walks or runs instead of gliding over the grass. */
+const STANDING_CLIPS: ReadonlySet<AnimClipName> = new Set<AnimClipName>([
+  'Idle',
+  'KeeperReady',
+  'CallForBall',
+  'WallGuard',
+  'PlayerProtest',
+  'RefPointFoul',
+  'RefSignalIndirect',
+  'RefShowCard',
+  'LinesmanFlagAcross',
+]);
+
 export interface SpawnedAthlete {
   root: THREE.Group;
   model: THREE.Object3D;
@@ -77,6 +109,10 @@ export interface SpawnedAthlete {
   setTalkGestures?: (on: boolean) => void;
   /** Arms hold a ball at the chest (keeper carrying a ball back). */
   setCarryPose?: (on: boolean) => void;
+  /** Plays `clip` from `fromTime` s into it; speed 0 holds that pose (a throw-in taker waiting with the ball up). */
+  setClipAt?: (clip: AnimClipName, fromTime: number, speedScale: number, once?: boolean) => void;
+  /** World point between the palms, where the centre of a ball held in both hands goes; false without hand bones. */
+  getHeldBallPoint?: (out: THREE.Vector3) => boolean;
   /** the gesture layer itself (tests force a gesture through it) */
   readonly talkGestures?: TalkGestures;
   readonly isSpeaking?: boolean;
@@ -879,6 +915,8 @@ export class AthleteModelManager {
     let mixer: THREE.AnimationMixer | null = null;
     const actions: Partial<Record<AnimClipName, THREE.AnimationAction>> = {};
     let headBone: THREE.Bone | null = null;
+    // wrist and middle knuckle of each hand: their average is the middle of the palm
+    const palmBones: Array<THREE.Object3D | null> = [null, null, null, null];
     let neckBone: THREE.Bone | null = null;
     // body skin, teeth and eyebrows carry the same face morph targets (scripts/face/build_face_morphs.cjs)
     const faceMeshes: THREE.Mesh[] = [];
@@ -939,6 +977,8 @@ export class AthleteModelManager {
             headBone = child as THREE.Bone;
           } else if (child.name === 'mixamorigNeck' || child.name === 'mixamorig:Neck' || child.name === 'Neck') {
             neckBone = child as THREE.Bone;
+          } else if (PALM_BONES.includes(child.name)) {
+            palmBones[PALM_BONES.indexOf(child.name)] = child;
           }
         }
 
@@ -1296,6 +1336,13 @@ export class AthleteModelManager {
       gestures.carry = on;
     };
     let oneShotReturnTimer = 0;
+    // the time scale the game asked for (its sign: the walk clip runs backwards for a backstep)
+    let requestedScale = 1;
+    // measured ground speed of the root (m/s) and the locomotion clip shown instead of a standing pose while moving
+    let prevRootX = NaN;
+    let prevRootZ = NaN;
+    let moveSpeed = 0;
+    let autoClip: AnimClipName | null = null;
 
     // Deterministic per-clip blend weights (avoids Three.js crossFadeTo _weightInterpolant bug that freezes players!)
     const allClipNames: AnimClipName[] = [
@@ -1374,6 +1421,7 @@ export class AthleteModelManager {
       if (!nextAct) return;
 
       const effSpeed = resolvedClip === 'Idle' ? speedScale * idleTempoJitter : speedScale;
+      requestedScale = effSpeed;
       if (currentClip === resolvedClip && !once) {
         nextAct.setEffectiveTimeScale(effSpeed);
         return;
@@ -1409,6 +1457,28 @@ export class AthleteModelManager {
 
       nextAct.play();
       currentClip = resolvedClip;
+    };
+
+    const setClipAt = (clip: AnimClipName, fromTime: number, speedScale: number, once = false) => {
+      setClip(clip, speedScale, once);
+      const act = actions[clip];
+      if (!act || currentClip !== clip) return;
+      const dur = act.getClip().duration;
+      act.time = Math.max(0, Math.min(dur - 0.001, fromTime));
+      act.setEffectiveTimeScale(speedScale);
+      if (once) oneShotReturnTimer = (dur - act.time) / Math.max(0.35, speedScale);
+    };
+
+    const palmTmp = new THREE.Vector3();
+    const getHeldBallPoint = (out: THREE.Vector3): boolean => {
+      if (palmBones.some((b) => !b)) return false;
+      out.set(0, 0, 0);
+      for (const b of palmBones as THREE.Object3D[]) {
+        b.updateWorldMatrix(true, false);
+        out.add(palmTmp.setFromMatrixPosition(b.matrixWorld));
+      }
+      out.multiplyScalar(0.25);
+      return true;
     };
 
     const showSpeechBubble = (text: string, durationSec = 3.2) => {
@@ -1466,14 +1536,55 @@ export class AthleteModelManager {
     };
 
     const update = (dt: number, lookTargetWorld?: THREE.Vector3 | null) => {
+      // How fast the player really moves (whatever moved him); a jump of more than 14 m/s is a teleport
+      if (dt > 0) {
+        if (Number.isFinite(prevRootX)) {
+          const inst = Math.hypot(root.position.x - prevRootX, root.position.z - prevRootZ) / dt;
+          moveSpeed = inst < 14 ? moveSpeed + (inst - moveSpeed) * Math.min(1, dt * 8) : 0;
+        }
+        prevRootX = root.position.x;
+        prevRootZ = root.position.z;
+      }
       if (mixer) {
+        // Moving in a standing pose (walking to a set-piece spot, pushed aside, a keeper stepping across): walk or
+        // run instead of gliding. Hysteresis keeps it from flickering at the threshold.
+        const oneShot = oneShotReturnTimer > 0;
+        if (!oneShot && STANDING_CLIPS.has(currentClip) && moveSpeed > (autoClip ? 0.35 : 0.7)) {
+          autoClip =
+            isGK && moveSpeed < 3.0 && actions.KeeperShuffle
+              ? 'KeeperShuffle'
+              : moveSpeed < 2.0
+              ? 'Walk'
+              : moveSpeed < 5.0
+              ? 'Jog'
+              : 'Sprint';
+          const a = actions[autoClip];
+          if (a && !a.isRunning()) {
+            a.reset();
+            a.setLoop(THREE.LoopRepeat, Infinity);
+            a.play();
+          }
+        } else {
+          autoClip = null;
+        }
+        const shownClip = autoClip ?? currentClip;
+        // a clip faded out while the walk was shown was stopped; start it again when it comes back
+        const shownAct = actions[shownClip];
+        if (shownAct && !shownAct.isRunning()) shownAct.play();
+        // Stride to the real ground speed, so the feet never slide (the walk keeps the game's sign: backsteps)
+        const stride = STRIDE_SPEED[shownClip];
+        if (stride && !oneShot && moveSpeed > 0.3) {
+          const lo = shownClip === 'Walk' ? 0.5 : 0.65;
+          const k = Math.max(lo, Math.min(2.4, moveSpeed / stride));
+          actions[shownClip]?.setEffectiveTimeScale(shownClip === currentClip && requestedScale < 0 ? -k : k);
+        }
         // Smooth deterministic normalized weight blending across active skeletal clips
         let weightSum = 0;
         const blendRate = Math.min(1, dt * 10.5);
         for (const cn of allClipNames) {
           const act = actions[cn];
           if (!act) continue;
-          const targetW = cn === currentClip ? 1.0 : 0.0;
+          const targetW = cn === shownClip ? 1.0 : 0.0;
           const curW = clipWeights[cn] ?? 0;
           const nextW = curW + (targetW - curW) * blendRate;
           if (nextW < 0.004 && targetW === 0) {
@@ -1584,6 +1695,8 @@ export class AthleteModelManager {
       speak,
       setTalkGestures,
       setCarryPose,
+      setClipAt,
+      getHeldBallPoint,
       talkGestures: gestures,
       get isSpeaking() {
         return !!face?.speaking;

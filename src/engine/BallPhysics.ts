@@ -24,6 +24,8 @@ export class BallPhysics {
   public readonly radius = 0.14;
   public lastTouchPlayerId: string | null = null;
   public lastTouchTeam: 'home' | 'away' | null = null;
+  /** Seconds the touchline is not checked: a throw-in leaves the taker's hands from behind the line. */
+  public touchlineGrace = 0;
   public previousTouchPlayerId: string | null = null;
 
   private readonly gravity = -9.81;
@@ -135,6 +137,7 @@ export class BallPhysics {
   }
 
   public step(dt: number, homeAttacksPositiveX: boolean): BoundaryEvent | null {
+    this.touchlineGrace = Math.max(0, this.touchlineGrace - dt);
     const subSteps = 4;
     const h = dt / subSteps;
     const halfL = PITCH_LENGTH / 2;
@@ -260,8 +263,8 @@ export class BallPhysics {
         }
       }
 
-      // Check Touchline Crossing (Throw-in)
-      if (Math.abs(this.position.z) > halfW + this.radius) {
+      // Check Touchline Crossing (Throw-in); a thrown-in ball leaves the taker's hands behind the line
+      if (Math.abs(this.position.z) > halfW + this.radius && this.touchlineGrace <= 0) {
         this.syncVisuals(dt);
         return {
           type: 'THROW_IN',

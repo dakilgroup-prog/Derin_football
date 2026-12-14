@@ -99,8 +99,10 @@ interface ActiveSetPieceScene {
   wallPlayerIds: string[];
   /** Seconds the restart was held because the taker was still walking up. */
   waitExtension?: number;
-  /** Throw-in: 0..1 progress of lifting the ball over the head. */
+  /** Throw-in: 0..1 progress of lifting the ball over the head (fallback without hand bones). */
   liftT?: number;
+  /** Throw-in: the teammate the taker turned to when he reached the line. */
+  throwTargetId?: string;
   /** Teammates of the booked player who walk up to the referee and protest the card. */
   protesterIds?: string[];
   wallCenterPos?: THREE.Vector3;
@@ -126,6 +128,13 @@ export interface MatchTelemetryCallbacks {
 const HUMAN_AUTOPILOT_S = 0.6;
 /** How long the booked player (and teammates who join him) protest a card. */
 const PROTEST_SECONDS = 3.0;
+/**
+ * Throw-in clip timing (s into 'ThrowIn', measured on the rig): at HOLD the ball is up over the head with the palms
+ * ~0.4 m apart, the pose the taker holds until the whistle; at RELEASE the arms swing forward and start to open.
+ */
+const THROW_HOLD_T = 0.28;
+const THROW_RELEASE_T = 0.46;
+const THROW_CLIP_SPEED = 1.05;
 
 export class MatchEngine {
   public entities: MatchPlayerEntity[] = [];
@@ -1296,13 +1305,20 @@ export class MatchEngine {
     const mateCarrier = keeperLocked ? null : this.findTeammateCarrier(ent);
     const supportingCarrier = !!mateCarrier && !ent.activeOverride;
 
-    let ballHeadingTowardMe = false;
-    if (!mateCarrier && !keeperLocked && ballHorizSpd > 2.5 && distToBall > 0.6 && distToBall < 28) {
-      const toMeX = ent.position.x - this.ball.position.x;
-      const toMeZ = ent.position.z - this.ball.position.z;
-      const dot = (toMeX * this.ball.velocity.x + toMeZ * this.ball.velocity.z) / (distToBall * ballHorizSpd);
-      ballHeadingTowardMe = dot > 0.70 && distToFutureSpot < 14.5;
-    }
+    // The ball is coming my way: only the first teammate in its path goes to meet it (several used to run at
+    // the same spot, and half the team ended up around the ball)
+    const ballHeadingTowardMe =
+      !mateCarrier &&
+      !keeperLocked &&
+      this.isBallHeadingToward(ent, futureSpotX, futureSpotZ) &&
+      !this.entities.some(
+        (m) =>
+          m !== ent &&
+          m.teamSide === ent.teamSide &&
+          m.slot.role !== 'GK' &&
+          Math.hypot(m.position.x - this.ball.position.x, m.position.z - this.ball.position.z) < distToBall &&
+          this.isBallHeadingToward(m, futureSpotX, futureSpotZ)
+      );
 
     const isClosestOnTeam =
       !keeperLocked && !mateCarrier && this.isClosestOutfieldToBall(ent, { x: futureSpotX, z: futureSpotZ });
@@ -1398,6 +1414,7 @@ export class MatchEngine {
 
       const ov = ent.activeOverride;
       const habits = ent.profile.habits;
+      let supportRun = false;
 
       if (ov?.intent === 'MAKE_RUN_BEHIND') {
         tx = Math.min(PITCH_LENGTH / 2 - 4, Math.max(this.ball.position.x * attackDir + 15, 18)) * attackDir;
@@ -1426,26 +1443,30 @@ export class MatchEngine {
         const sideSign = ent.slot.normZ >= 0 ? 1 : -1;
         tx = this.ball.position.x - attackDir * (hasTeamPossession ? 4.2 : 5.6);
         tz = Math.max(-PITCH_WIDTH / 2 + 3, Math.min(PITCH_WIDTH / 2 - 3, this.ball.position.z + sideSign * 6.0));
-      } else if (hasTeamPossession && distToBall < 24.0) {
-        // Nearby attackers/midfielders make forward support runs; eager strikers occasionally push half a step past the offside line!
-        const runDesire = (ent.profile.attributes.offTheBall / 100) * 0.6 + habits.attackingRuns * 0.4;
-        if ((ent.slot.group === 'FWD' || ent.slot.group === 'MID') && runDesire > 0.52) {
-          tx += attackDir * (3.5 + runDesire * 4.5);
-          if (ent.slot.role === 'ST' && this.offsideCooldown <= 0 && Math.random() < 0.30) {
-            const defLineX = this.computeSecondLastDefenderX(isHome ? 'away' : 'home');
-            tx = defLineX + attackDir * (0.65 + Math.random() * 0.75);
-          }
+      } else if (hasTeamPossession && !keeperLocked) {
+        // Our ball (a pass on its way, a loose ball we touched last): spread out for the next pass like when a
+        // teammate carries it, measured from where the ball is going. Forwards run toward the opponents' goal.
+        const spot = this.computeSupportSpot(ent, { position: { x: futureSpotX, z: futureSpotZ } }, attackDir, tx, tz);
+        tx = spot.x;
+        tz = spot.z;
+        supportRun = true;
+        // eager strikers sometimes push half a step past the offside line (one second in five, a steady target)
+        const flirtPhase = (this.matchSecondsElapsed + ent.profile.id.charCodeAt(ent.profile.id.length - 1)) % 5;
+        if (ent.slot.role === 'ST' && this.offsideCooldown <= 0 && flirtPhase < 1) {
+          const defLineX = this.computeSecondLastDefenderX(isHome ? 'away' : 'home');
+          tx = defLineX + attackDir * 1.0;
         }
-        if (Math.abs(habits.insideVsWide) > 0.15 && (ent.slot.role === 'LW' || ent.slot.role === 'RW')) {
-          tz -= Math.sign(tz) * habits.insideVsWide * 4.0;
-        }
-      } else if (!hasTeamPossession && distToBall < 11 * effPress + Math.max(0, habits.pressIntensity * 3.5)) {
-        // Close lane cover only when ball enters player's defensive zone
+      } else if (
+        !hasTeamPossession &&
+        distToBall < 11 * effPress + Math.max(0, habits.pressIntensity * 3.5) &&
+        this.countTeammatesCloserToBall(ent) < 3
+      ) {
+        // Close lane cover when the ball enters his zone: only the three nearest press, the rest keep the shape
         tx = tx * 0.65 + this.ball.position.x * 0.35;
         tz = tz * 0.65 + this.ball.position.z * 0.35;
       }
 
-      if (!isClosestOnTeam && !ballHeadingTowardMe && !ov && !mateCarrier) {
+      if (!isClosestOnTeam && !ballHeadingTowardMe && !ov && !mateCarrier && !supportRun) {
         tx += ent.wanderOffset.x;
         tz += ent.wanderOffset.z;
       }
@@ -1508,8 +1529,12 @@ export class MatchEngine {
     let speedLimit: number;
     let stopRadius: number;
     const runAheadM = (ent.targetPos.x - ent.position.x) * attackDir;
+    // our ball without a carrier (a pass on its way, a loose ball): the same runs into space as for a carrier
+    const possessionSupport =
+      !mateCarrier && hasTeamPossession && !keeperLocked && !isClosestOnTeam && !ballHeadingTowardMe && !ent.activeOverride;
+    const supportingPlay = supportingCarrier || possessionSupport;
     const supportSprint =
-      supportingCarrier && ent.slot.group !== 'DEF' && runAheadM > 6 && dist > 8 && !conserve && ent.stamina > 25;
+      supportingPlay && ent.slot.group !== 'DEF' && runAheadM > 6 && dist > 8 && !conserve && ent.stamina > 25;
     if (shouldRunForBall) {
       const sprintTrigger =
         hasOpenSpaceChance ||
@@ -1519,7 +1544,7 @@ export class MatchEngine {
         emergencyGoalCover;
       speedLimit = sprintTrigger && !conserve && ent.stamina > 10 ? maxSp : maxJog;
       stopRadius = 0.05;
-    } else if (supportingCarrier) {
+    } else if (supportingPlay) {
       // Moving into space for a pass: forward runs are real runs, small adjustments are a jog or walk
       speedLimit = supportSprint ? maxSp * 0.92 : dist > 2.5 ? maxJog : walkCap * 1.3;
       stopRadius = 0.7;
@@ -2957,7 +2982,7 @@ export class MatchEngine {
    */
   private computeSupportSpot(
     ent: MatchPlayerEntity,
-    carrier: MatchPlayerEntity,
+    carrier: { position: { x: number; z: number } },
     attackDir: 1 | -1,
     anchorX: number,
     anchorZ: number
@@ -3031,7 +3056,7 @@ export class MatchEngine {
     // Pick the nearby spot with the most room and a clear passing lane
     const opps = this.entities.filter((e) => e.teamSide !== ent.teamSide);
     const mates = this.entities.filter(
-      (e) => e.teamSide === ent.teamSide && e !== ent && e !== carrier && e.slot.role !== 'GK'
+      (e) => e.teamSide === ent.teamSide && e !== ent && e !== (carrier as unknown) && e.slot.role !== 'GK'
     );
     const offsets: Array<[number, number]> = [
       [0, 0], [0, 4], [0, -4], [3, 0], [-3, 0], [3, 3.5], [3, -3.5], [-2.5, 3.5], [-2.5, -3.5],
@@ -3074,6 +3099,29 @@ export class MatchEngine {
     return { x: bestX * attackDir, z: bestZ };
   }
 
+  /** The moving ball is coming toward this player and will pass close to him. */
+  private isBallHeadingToward(e: MatchPlayerEntity, futureX: number, futureZ: number): boolean {
+    const ball = this.ball;
+    const spd = Math.hypot(ball.velocity.x, ball.velocity.z);
+    const d = Math.hypot(e.position.x - ball.position.x, e.position.z - ball.position.z);
+    if (spd <= 2.5 || d <= 0.6 || d >= 28) return false;
+    const dot = ((e.position.x - ball.position.x) * ball.velocity.x + (e.position.z - ball.position.z) * ball.velocity.z) / (d * spd);
+    return dot > 0.7 && Math.hypot(e.position.x - futureX, e.position.z - futureZ) < 14.5;
+  }
+
+  /** How many outfield teammates are nearer the ball than this player. */
+  private countTeammatesCloserToBall(ent: MatchPlayerEntity): number {
+    const bx = this.ball.position.x;
+    const bz = this.ball.position.z;
+    const mine = Math.hypot(ent.position.x - bx, ent.position.z - bz);
+    let n = 0;
+    for (const m of this.entities) {
+      if (m === ent || m.teamSide !== ent.teamSide || m.slot.role === 'GK') continue;
+      if (Math.hypot(m.position.x - bx, m.position.z - bz) < mine) n++;
+    }
+    return n;
+  }
+
   private isSecondClosestOutfieldToBall(ent: MatchPlayerEntity): boolean {
     const myDist = ent.position.distanceTo(this.ball.position);
     let closerCount = 0;
@@ -3089,6 +3137,8 @@ export class MatchEngine {
   }
 
   private integrateEntityMotion(ent: MatchPlayerEntity, dt: number, isGK = false): void {
+    // open play: nobody carries the ball in his arms (a throw-in cut short must not leave them up)
+    if (!isGK) ent.athlete.setCarryPose?.(false);
     const cur = ent.athlete.currentClip;
     const inGroundPlantAction =
       cur === 'Pass' || cur === 'CrossLofted' || cur === 'Shoot' || cur === 'Tackle';
@@ -4150,7 +4200,14 @@ export class MatchEngine {
       if (sp.kind === 'THROW_IN') {
         sp.strikeAnimStarted = true;
         if (taker) {
-          taker.athlete.setClip('ThrowIn', 1.05, true);
+          taker.athlete.setCarryPose?.(false);
+          if (taker.athlete.setClipAt && taker.athlete.getHeldBallPoint) {
+            // the throw goes on from the held pose; the ball leaves his hands when they swing forward
+            taker.athlete.setClipAt('ThrowIn', THROW_HOLD_T, THROW_CLIP_SPEED, true);
+            sp.totalDuration = sp.elapsed + (THROW_RELEASE_T - THROW_HOLD_T) / THROW_CLIP_SPEED;
+          } else {
+            taker.athlete.setClip('ThrowIn', THROW_CLIP_SPEED, true);
+          }
         }
       } else {
         this.sound.playWhistle(sp.kind === 'KICKOFF' ? 'long' : 'short');
@@ -4199,8 +4256,15 @@ export class MatchEngine {
       }
     }
 
-    // 3. Ball Positioning During Set-Piece Ritual
-    if (sp.kind === 'THROW_IN' && taker) {
+    // 3. Ball Positioning During Set-Piece Ritual (a throw-in ball is in the taker's hands: placed after his pose, below)
+    const placeThrowInBall = () => {
+      if (!taker) return;
+      if (taker.athlete.getHeldBallPoint?.(this.ball.position)) {
+        this.ball.velocity.set(0, 0, 0);
+        this.ball.spin.set(0, 0, 0);
+        this.ball.syncVisuals(dt);
+        return;
+      }
       const fwdX = Math.sin(taker.facingYaw);
       const fwdZ = Math.cos(taker.facingYaw);
       if (!sp.whistleBlownForRestart) {
@@ -4222,7 +4286,8 @@ export class MatchEngine {
       }
       this.ball.velocity.set(0, 0, 0);
       this.ball.syncVisuals(dt);
-    } else {
+    };
+    if (sp.kind !== 'THROW_IN') {
       this.ball.position.set(sp.spot.x, this.ball.radius, sp.spot.z);
       this.ball.velocity.set(0, 0, 0);
       this.ball.spin.set(0, 0, 0);
@@ -4328,6 +4393,8 @@ export class MatchEngine {
           ent.facingYaw = Math.atan2(dx, dz);
           ent.athlete.root.rotation.y = ent.facingYaw;
           ent.athlete.setClip(moveSpd > 5.0 ? 'Sprint' : 'Jog', 1.1, false);
+          // the throw-in taker carries the ball in both hands to the line
+          if (sp.kind === 'THROW_IN' && ent.profile.id === sp.takerId) ent.athlete.setCarryPose?.(true);
         } else {
           if (goalLineBounce !== 0) {
             // follow the side-to-side bounce smoothly instead of jumping onto it
@@ -4342,8 +4409,23 @@ export class MatchEngine {
           ent.athlete.root.rotation.y = ent.facingYaw;
           const settledClip: AnimClipName =
             tgt.clip || (ent.slot.role === 'GK' ? 'KeeperReady' : 'Idle');
-          // the throw-in taker is already playing ThrowIn: don't reset him to Idle every frame
-          if (!(ent.profile.id === sp.takerId && sp.strikeAnimStarted)) {
+          const throwTaker = sp.kind === 'THROW_IN' && ent.profile.id === sp.takerId;
+          if (throwTaker && !sp.throwTargetId) {
+            // at the line: pick the teammate to throw to and turn to him
+            const touchSign = Math.sign(sp.spot.z || 1);
+            const inDir = new THREE.Vector3((sp.awardedSide === 'home' ? 1 : -1) * 0.45, 0, -touchSign * 0.9).normalize();
+            const mate = this.pickBestTeammateForPass(ent, inDir, false);
+            sp.throwTargetId = mate?.profile.id ?? '-';
+            if (mate) tgt.yaw = Math.atan2(mate.position.x - ent.position.x, mate.position.z - ent.position.z);
+            ent.facingYaw = tgt.yaw;
+            ent.athlete.root.rotation.y = ent.facingYaw;
+          }
+          if (throwTaker && !sp.strikeAnimStarted && ent.athlete.setClipAt && ent.athlete.getHeldBallPoint) {
+            // ball up over the head, waiting for the whistle
+            ent.athlete.setCarryPose?.(false);
+            ent.athlete.setClipAt('ThrowIn', THROW_HOLD_T, 0);
+          } else if (!(ent.profile.id === sp.takerId && sp.strikeAnimStarted)) {
+            // (the throw-in taker is already playing ThrowIn: don't reset him to Idle every frame)
             ent.athlete.setClip(
               settledClip,
               sp.kind === 'PENALTY' && ent.slot.role === 'GK' ? 1.45 : 1.0,
@@ -4408,6 +4490,8 @@ export class MatchEngine {
       }
       off.athlete.update(dt, sp.spot);
     }
+
+    if (sp.kind === 'THROW_IN') placeThrowInBall();
 
     // 6. Execute Final Kick / Throw Release & Resume Live Play!
     if (sp.elapsed >= sp.totalDuration) {
@@ -4557,20 +4641,25 @@ export class MatchEngine {
       } else if (sp.kind === 'THROW_IN') {
         const touchSign = Math.sign(sp.spot.z || 1);
         const inDir = new THREE.Vector3(attackDir * 0.45, 0, -touchSign * 0.90).normalize();
-        const mate = this.pickBestTeammateForPass(taker, inDir, false);
+        taker.athlete.setCarryPose?.(false);
+        const mate =
+          (sp.throwTargetId && this.entities.find((e) => e.profile.id === sp.throwTargetId)) ||
+          this.pickBestTeammateForPass(taker, inDir, false);
         const targetPt = mate ? mate.position : taker.position.clone().addScaledVector(inDir, 10);
         const delta = new THREE.Vector3().subVectors(targetPt, taker.position).setY(0);
         if (delta.lengthSq() < 1e-4) delta.copy(inDir);
         const dist = Math.max(5, Math.min(17, delta.length()));
         const dir = delta.normalize();
-        this.ball.position.set(
-          taker.position.x + dir.x * 0.38,
-          1.88,
-          touchSign * (PITCH_WIDTH / 2 - 0.15)
-        );
+        // the ball leaves from his hands (over the head, behind the line): the touchline is ignored for a moment
+        const handsOk = taker.athlete.getHeldBallPoint?.(this.ball.position) ?? false;
+        if (!handsOk) {
+          this.ball.position.set(taker.position.x + dir.x * 0.38, 1.88, touchSign * (PITCH_WIDTH / 2 - 0.15));
+        }
+        this.ball.touchlineGrace = 0.4;
+        const fromY = this.ball.position.y;
         const hSpd = 8.5 + dist * 0.25;
         const tF = dist / hSpd;
-        const vyThrow = Math.max(1.8, (1.15 - 1.88 + 0.5 * 9.81 * tF * tF) / tF);
+        const vyThrow = Math.max(1.8, (1.15 - fromY + 0.5 * 9.81 * tF * tF) / tF);
         this.pendingOffside = null; // FIFA Law 11: No offside directly from a Throw-In!
         this.ball.recordTouch(taker.profile.id, sp.awardedSide);
         this.ball.velocity.set(dir.x * hSpd, vyThrow, dir.z * hSpd);

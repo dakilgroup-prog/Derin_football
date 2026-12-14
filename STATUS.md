@@ -8,7 +8,7 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
 ## Agent handoff
 
 ### Claude
-- **Son oturum:** 2026-12-14
+- **Son oturum:** 2026-12-15
 - **Çalışma yeri:** ana klasör (`c:\Users\AME\3Dtest`), dal `main`
 - **Yapılan:**
   - İki ajanlı kural sistemi kuruldu (commit'lendi).
@@ -21,6 +21,18 @@ Durum, backlog ve devir-teslim için **tek** dosya. Kurallar `AGENTS.md` §1–�
   - Kullanıcı denemesinden sonra: formalar baş aşağıydı (kit dokuları `flipY=true` idi, model glTF UV kullanıyor → `false`); tezahüratlar uğultunun ~14 dB altındaydı (seviye yükseltildi, limiter eklendi); şut tuşu tek basış = alçak, çift basış (260 ms) = yüksek şut.
   - İkinci tur (commit'lendi): sesli asistan yalnızca sorulara, oyun/oyuncu konuşmasına ve kendisine hitaba yanıt veriyor, iki kadro bağlamda; 200 fotoğraf gözle tarandı, 108 oyuncunun saç/sakal/saç rengi düzeltildi; 18 boy ve 131 gerçek kilo Wikidata'dan, vücut yapısı BMI'dan; kafa gövde genişliğiyle büyümüyor; gerçek tezahürat kaydı oynatıcısı (`RecordedChantPlayer`) eklendi ama kayıt henüz yok.
 - **Üstlenilen dosyalar:** yok
+- **Taç, saha çevresi, kayan oyuncular, topa yığılma (2026-12-15, commit edildi, yayında):**
+  - Taç: top atanın ellerinde (`getHeldBallPoint`, 4 avuç kemiğinin ortası). Yürürken göğüste, düdükte `ThrowIn` klibi 0,28 sn'de (eller başın üstünde) bekliyor, 0,46 sn'de bırakıyor (`setClipAt`). Top ellerden çıkıyor; `BallPhysics.touchlineGrace` 0,4 sn taç çizgisi kontrolünü atlıyor (yeniden taç olmasın).
+  - Saha çevresi: stadyum (koltuk, seyirci, çatı bayrakları) x/z'de `BOWL_SCALE = 1.16` büyüdü; beton artık çizgilerden en az 10,6 m. Panolar yanlarda 5,5 m, kale arkasında 6 m, köşelerde açılı pano; yedek kulübeleri panoların arkasında; tünel halısı uzadı. Korner/taç atan artık duvarın içinden geçmiyor.
+  - Kayan oyuncular: `AthleteModelManager.update` kök hızını ölçüyor; ayakta duran klipte hareket ediyorsa otomatik Walk/Jog/Sprint (kaleci KeeperShuffle); adım hızı (`STRIDE_SPEED`) ile klip hızı eşleşiyor.
+  - Topa yığılma: topa yalnız en yakın oyuncu gidiyor (`isBallHeadingToward`), baskıya en fazla 3 kişi (`countTeammatesCloserToBall`), top bizdeyken diğerleri `computeSupportSpot` ile rakip kaleye doğru açılıyor; forvet zaman zaman ofsayt çizgisinde bekliyor. Ölçüm (`crowd.cjs`): topun 9 m'sinde 3+ oyuncu %27 → ~%15.
+  - Kontrol: `tsc` temiz, `npm run build` temiz, başsız testler (taç, korner, 60 sn maç, antrenman) hatasız.
+- **Edge sesleri denendi, kapatıldı + düdük (2026-12-14, commit edildi 6c9fba1, yayında):**
+  - Azure yerine anahtarsız Edge "Read Aloud" sesleri: `server/edge_worker.py` (edge-tts, sunucuda `/opt/fpo-tts/venv`), `EdgeTts` akışlı MP3, Edge'de olmayan sesler (DE, GB, FR, IT, ES, BR) aynı dilden başka sesle ve perde kaydırmayla.
+  - Sorun: Microsoft, çok istek atan adresi yavaşlatıyor (sunucuda satır başı 4-8 sn, ev bağlantısı ~0,9 sn); oyun satırı beklerken mikrofon kapalı. Kullanıcı: anlamıyor, isim öğretilemiyor, cevaplar çok geç; eski hâli daha iyiydi.
+  - Karar: Edge yalnız `FPO_TTS_EDGE=1` ile açılır (varsayılan kapalı, canlıda kapalı → 503 → tarayıcı sesleri, eskisi gibi). `VoiceCoachSystem.ts` ve `vite.config.ts` değişiklikleri geri alındı. Venv sunucuda duruyor, kullanılmıyor.
+  - Hakem düdüğünün sesi yarıya indi (`MatchSoundEngine.playWhistle`, 0,16 → 0,08). Yayında, yükleyici yeniden derlendi.
+  - Edge'i yeniden denemek gerekirse: istekleri ev bilgisayarından yapmak (masaüstü başlatıcı) sunucudan daha hızlı olur; mikrofon bekleme sırasında kapanmamalı.
 - **Yüz kalitesi + Batrakov (2026-12-14, commit edildi, yayında):**
   - Yüzler bulanık ve yan fotoğraflarda bozuktu. Nedenleri: 256 px fotoğraf, göz arası ortanca 44 px (doku ~132 ister). Yalnız göz ve ağızdan afin oturtma yapılıyordu. Yüzün yalnız ortası kullanılıyordu.
   - Yeni `scripts/facelm/build_faces.cjs`: Commons'ta aday tarar, puanlar (önden, çözünürlük, keskinlik, ağız/göz). 384×512 yüz kırpması (`public/assets/faces/`) ve 68 landmark üretir. Seçimler gözle kontrol sayfalarından `scripts/facelm/face_picks.json`'a yazılır.
@@ -156,6 +168,7 @@ Yol haritası: `docs/design_spec.md` §4. Aşama 1–6'nın hangilerinin tamamla
 
 En yeni en üstte, tarih, ajan, tek satır.
 
+- 2026-12-15 · Claude: Taç topu atanın ellerinde (`getHeldBallPoint`, `setClipAt`, `touchlineGrace`); stadyum `BOWL_SCALE` 1,16, panolar 5,5/6 m, açılı köşe panoları; kayan oyuncular için otomatik yürüme/koşu ve adım hızı eşleme; topa yığılma azaltıldı, topsuz oyuncular rakip kaleye koşuyor. Edge TTS isteğe bağlı (kapalı), düdük yarı sesle.
 - 2026-12-14 · Claude: 201 oyuncu için Commons'ta daha iyi yüz fotoğrafı tarandı, 166 yeni yüz (`public/assets/faces/`, 68 landmark, TPS projeksiyon, oyuncuya göre yüz şekli `faceShape.ts`); Aleksey Batrakov (`ws_201`) eklendi.
 - 2026-12-13 · Claude: Oyuncu bilgileri Wikidata'dan (`player_facts.json`, `playerFacts.ts`) ve AI'da uydurmama kuralı.
 - 2026-12-13 · Claude: Aksanlı erkek nöral sesler (`/api/tts`, Azure Speech; anahtar bekleniyor), isimler oyuncunun dilindeki söylenişiyle eşleşiyor (`namePronunciation.ts`, tanıyıcı alternatifleri), "git X ile konuş": oyuncu arkadaşına gidip mesajı iletiyor.
