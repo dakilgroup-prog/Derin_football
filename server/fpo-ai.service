@@ -11,7 +11,8 @@ EnvironmentFile=-/etc/fpo-ai.env
 DynamicUser=yes
 Restart=always
 RestartSec=3
-MemoryMax=96M
+# node (~50 MB) and its edge-tts voice worker (python, ~40 MB)
+MemoryMax=192M
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

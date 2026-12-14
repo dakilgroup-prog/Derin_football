@@ -16,3 +16,17 @@ export class AudioCache {
   get(k: string): Buffer | undefined;
   set(k: string, v: Buffer): void;
 }
+export function edgeVoiceFor(voice: string): { voice: string; pitch: number };
+export class EdgeTts {
+  constructor(opts: { python: string; script: string; spawnFn: typeof import('node:child_process').spawn; idleMs?: number });
+  start(): void;
+  speak(opts: {
+    voice: string;
+    text: string;
+    rate?: number;
+    onChunk?: (piece: Buffer) => void;
+    firstMs?: number;
+    totalMs?: number;
+    hedgeMs?: number;
+  }): Promise<{ audio?: Buffer; error?: string; status?: number; streamed: boolean }>;
+}

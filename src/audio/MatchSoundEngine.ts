@@ -181,6 +181,7 @@ export class MatchSoundEngine {
   public playWhistle(kind: 'short' | 'long' | 'foul' | 'penalty' | 'fulltime' = 'short'): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
+    // half the earlier loudness (0.16 -> 0.08): the user found the whistle too loud
     const blast = (offset: number, dur: number, gainBoost = 1.0) => {
       const t0 = ctx.currentTime + offset;
       const osc1 = ctx.createOscillator();
@@ -191,8 +192,8 @@ export class MatchSoundEngine {
       osc1.frequency.setValueAtTime(2820, t0);
       osc2.frequency.setValueAtTime(2975, t0); // Pea whistle trill beat frequency!
       gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.linearRampToValueAtTime(0.16 * gainBoost * this.masterVolume, t0 + 0.02);
-      gain.gain.setValueAtTime(0.15 * gainBoost * this.masterVolume, t0 + dur - 0.03);
+      gain.gain.linearRampToValueAtTime(0.08 * gainBoost * this.masterVolume, t0 + 0.02);
+      gain.gain.setValueAtTime(0.075 * gainBoost * this.masterVolume, t0 + dur - 0.03);
       gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
       osc1.connect(gain);
       osc2.connect(gain);

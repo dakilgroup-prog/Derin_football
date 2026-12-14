@@ -16,6 +16,8 @@
 #   FPO_AI_PER_DAY, FPO_AI_DAY_CAP) and is written to /etc/fpo-ai.env (root-only). Without a local key the
 #   server keeps the one it has. The same service speaks the players' neural voices (/api/tts, Azure Speech):
 #   FPO_TTS_KEY and FPO_TTS_REGION (also FPO_TTS_PER_MIN, FPO_TTS_PER_DAY, FPO_TTS_DAY_CHARS) travel the same way.
+#   FPO_TTS_EDGE=1 (off by default, see server/ai-proxy.mjs) lets the free Edge voices speak without an Azure key
+#   (server/edge_worker.py): edge-tts lives in the venv /opt/fpo-tts/venv, upgraded on every deploy.
 set -euo pipefail
 HOST="ubuntu@18.158.68.178"
 KEY="${FPO_SSH_KEY:?set FPO_SSH_KEY to the Lightsail .pem path}"
@@ -35,16 +37,34 @@ tar -C dist -czf - . | "${SSH[@]}" 'tar -C /srv/fpo.new -xzf -'
 # server-side AI proxy: code, service, and (when given locally) its key
 echo "Installing the AI proxy ..."
 "${SSH[@]}" 'sudo mkdir -p /opt/fpo-ai && sudo chown ubuntu:ubuntu /opt/fpo-ai'
-tar -C server -czf - ai-proxy.mjs aiUpstream.mjs tts.mjs fpo-ai.service | "${SSH[@]}" 'tar -C /opt/fpo-ai -xzf - && sudo chown -R root:root /opt/fpo-ai && sudo chmod 755 /opt/fpo-ai && sudo chmod 644 /opt/fpo-ai/*'
+tar -C server -czf - ai-proxy.mjs aiUpstream.mjs tts.mjs edge_worker.py fpo-ai.service | "${SSH[@]}" 'tar -C /opt/fpo-ai -xzf - && sudo chown -R root:root /opt/fpo-ai && sudo chmod 755 /opt/fpo-ai && sudo chmod 644 /opt/fpo-ai/*'
+if [ "${FPO_TTS_EDGE:-}" = 1 ] || { [ -f .env.local ] && grep -q '^FPO_TTS_EDGE=1' .env.local; }; then
+echo "Installing the Edge voices (edge-tts) ..."
+"${SSH[@]}" 'bash -s' <<'EDGE'
+set -euo pipefail
+if [ ! -x /opt/fpo-tts/venv/bin/pip ]; then
+  sudo mkdir -p /opt/fpo-tts
+  # Ubuntu's python3 needs the python3-venv package for venvs; installed only when missing
+  if ! sudo python3 -m venv /opt/fpo-tts/venv >/dev/null 2>&1; then
+    sudo rm -rf /opt/fpo-tts/venv
+    sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv >/dev/null
+    sudo python3 -m venv /opt/fpo-tts/venv
+  fi
+fi
+sudo /opt/fpo-tts/venv/bin/pip install -q --disable-pip-version-check -U edge-tts
+sudo chmod -R a+rX /opt/fpo-tts
+/opt/fpo-tts/venv/bin/python -c 'import edge_tts, importlib.metadata as m; print("edge-tts", m.version("edge-tts"))'
+EDGE
+fi
 AI_ENV=""
 if [ -n "${FPO_AI_KEY:-}" ]; then
   AI_ENV="FPO_AI_KEY=${FPO_AI_KEY}"
   for v in FPO_AI_PROVIDER FPO_AI_MODEL FPO_AI_URL FPO_AI_PER_MIN FPO_AI_PER_DAY FPO_AI_DAY_CAP \
-    FPO_TTS_KEY FPO_TTS_REGION FPO_TTS_PER_MIN FPO_TTS_PER_DAY FPO_TTS_DAY_CHARS; do
+    FPO_TTS_KEY FPO_TTS_REGION FPO_TTS_EDGE FPO_TTS_PER_MIN FPO_TTS_PER_DAY FPO_TTS_DAY_CHARS; do
     if [ -n "${!v:-}" ]; then AI_ENV="${AI_ENV}"$'\n'"${v}=${!v}"; fi
   done
 elif [ -f .env.local ] && grep -q '^FPO_AI_KEY=.' .env.local; then
-  AI_ENV="$(grep -E '^FPO_(AI_(KEY|PROVIDER|MODEL|URL|PER_MIN|PER_DAY|DAY_CAP)|TTS_(KEY|REGION|PER_MIN|PER_DAY|DAY_CHARS))=' .env.local | tr -d '\r')"
+  AI_ENV="$(grep -E '^FPO_(AI_(KEY|PROVIDER|MODEL|URL|PER_MIN|PER_DAY|DAY_CAP)|TTS_(KEY|REGION|EDGE|PER_MIN|PER_DAY|DAY_CHARS))=' .env.local | tr -d '\r')"
 fi
 if [ -n "$AI_ENV" ]; then
   # through stdin, so the key never appears on a command line

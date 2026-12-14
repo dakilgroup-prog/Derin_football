@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * FPO server-side AI proxy: POST /api/ai-chat { messages, temperature } -> { reply }, and the players' neural
- * voices: GET /api/tts?voice=&text=&rate= -> audio/mpeg (Azure Speech, server/tts.mjs).
+ * voices: GET /api/tts?voice=&text=&rate= -> audio/mpeg (Azure Speech with a key, else the free Edge voices;
+ * server/tts.mjs, server/edge_worker.py).
  * Runs on the Lightsail server behind Caddy (https://ameborsa.com/fpo/api/ai-chat and
  * https://fpo.ameborsa.com/api/ai-chat -> 127.0.0.1:8790) as the systemd service fpo-ai
  * (server/fpo-ai.service, installed by scripts/deploy_fpo.sh). No dependencies (Node >= 18).
@@ -17,20 +18,30 @@
  *   FPO_AI_PER_DAY    requests per IP per day (default 300)
  *   FPO_AI_DAY_CAP    requests per day for everybody together (default 4000)
  *   FPO_TTS_KEY       Azure Speech key for the players' neural voices (GET /api/tts?voice=&text=&rate=);
- *                     without it /api/tts answers 503 and the game uses the browser's voices
+ *                     without it (or when Azure fails) the free Edge voices speak; when neither works /api/tts
+ *                     answers 503 and the game uses the browser's voices
+ *   FPO_TTS_EDGE      1 = the free Edge voices speak when there is no Azure key (or Azure fails). Off by default:
+ *                     tried 2026-12-14, Microsoft slows down this server's address after some use (4-8 s a line),
+ *                     the microphone is off while the game waits for a line, and play got worse than with the
+ *                     browser voices
+ *   FPO_EDGE_PYTHON   python of the edge-tts venv (default /opt/fpo-tts/venv/bin/python)
  *   FPO_TTS_REGION    Azure region of that key (default westeurope)
  *   FPO_TTS_URL       endpoint override (tests)
  *   FPO_TTS_PER_MIN   voice lines per IP per minute (default 30)
  *   FPO_TTS_PER_DAY   voice lines per IP per day (default 600)
- *   FPO_TTS_DAY_CHARS characters spoken per day for everybody (default 15000: the free tier's 500,000 a month)
+ *   FPO_TTS_DAY_CHARS characters spoken per day for everybody (default 15000 with Azure: the free tier's
+ *                     500,000 a month; 40000 with Edge only, to stay a polite user of a free service)
  *
  * Our key pays for every reply, so the proxy only serves the game's pages (Origin check), keeps each request
  * small (message count and length, max_tokens), and limits requests per IP and per day. Message contents are
  * never logged.
  */
 import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { askUpstream, cleanMessages, providerOf } from './aiUpstream.mjs';
-import { AudioCache, azureSpeak, cleanTtsRequest } from './tts.mjs';
+import { AudioCache, azureSpeak, cleanTtsRequest, EdgeTts } from './tts.mjs';
 
 const env = process.env;
 const KEY = (env.FPO_AI_KEY || '').trim();
@@ -41,7 +52,13 @@ const PER_DAY = Number(env.FPO_AI_PER_DAY || 300);
 const DAY_CAP = Number(env.FPO_AI_DAY_CAP || 4000);
 const TTS_KEY = (env.FPO_TTS_KEY || '').trim();
 const TTS_REGION = (env.FPO_TTS_REGION || 'westeurope').trim();
-const TTS_DAY_CHARS = Number(env.FPO_TTS_DAY_CHARS || 15000);
+const EDGE_PYTHON = (env.FPO_EDGE_PYTHON || '/opt/fpo-tts/venv/bin/python').trim();
+const edge =
+  env.FPO_TTS_EDGE === '1' && existsSync(EDGE_PYTHON)
+    ? new EdgeTts({ python: EDGE_PYTHON, script: fileURLToPath(new URL('./edge_worker.py', import.meta.url)), spawnFn: spawn, idleMs: 0 })
+    : null;
+const TTS_ON = !!TTS_KEY || !!edge;
+const TTS_DAY_CHARS = Number(env.FPO_TTS_DAY_CHARS || (TTS_KEY ? 15000 : 40000));
 const ORIGINS = new Set([
   'https://ameborsa.com',
   'https://www.ameborsa.com',
@@ -97,7 +114,7 @@ async function handleTts(req, res, params) {
   if ((origin && !ORIGINS.has(origin)) || req.headers['sec-fetch-site'] === 'cross-site') {
     return send(res, 403, { error: 'origin not allowed' });
   }
-  if (!TTS_KEY) return send(res, 503, { error: 'not configured' });
+  if (!TTS_ON) return send(res, 503, { error: 'not configured' });
   const r = cleanTtsRequest(params);
   if (r.error) return send(res, 400, { error: r.error });
   const cacheKey = `${r.voice}|${r.rate}|${r.text}`;
@@ -105,7 +122,28 @@ async function handleTts(req, res, params) {
   if (!audio) {
     const limited = ttsLimit.allow(clientIp(req), r.text.length);
     if (limited) return send(res, 429, { error: limited }, { 'Retry-After': '30' });
-    const out = await azureSpeak({ key: TTS_KEY, region: TTS_REGION, voice: r.voice, text: r.text, rate: r.rate, url: env.FPO_TTS_URL });
+    let out = TTS_KEY
+      ? await azureSpeak({ key: TTS_KEY, region: TTS_REGION, voice: r.voice, text: r.text, rate: r.rate, url: env.FPO_TTS_URL })
+      : null;
+    if (out && !out.audio) console.warn(`[fpo-ai] ${new Date().toISOString()} tts ${out.error}`);
+    if (!out?.audio && edge) {
+      // streamed: the game waits 5 s for the answer to start, and a long line takes Edge about 4 s to finish
+      const head = () => {
+        if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=3600' });
+      };
+      out = await edge.speak({ voice: r.voice, text: r.text, rate: r.rate, onChunk: (b) => (head(), res.write(b)) });
+      if (out.streamed) {
+        if (out.audio) {
+          ttsServed++;
+          ttsCache.set(cacheKey, out.audio);
+        } else {
+          ttsFailed++;
+          console.warn(`[fpo-ai] ${new Date().toISOString()} tts ${out.error} (mid-line)`);
+        }
+        res.end();
+        return;
+      }
+    }
     if (!out.audio) {
       ttsFailed++;
       console.warn(`[fpo-ai] ${new Date().toISOString()} tts ${out.error}`);
@@ -141,7 +179,7 @@ const server = http.createServer((req, res) => {
       today: aiLimit.count,
       served,
       failed,
-      tts: { configured: !!TTS_KEY, region: TTS_REGION, todayChars: ttsLimit.count, served: ttsServed, failed: ttsFailed },
+      tts: { configured: TTS_ON, provider: TTS_KEY ? (edge ? 'azure+edge' : 'azure') : edge ? 'edge' : 'none', region: TTS_REGION, todayChars: ttsLimit.count, served: ttsServed, failed: ttsFailed },
     });
     return;
   }
@@ -200,7 +238,14 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
+  // warm: the first line after a restart, or after a quiet hour (the small server swaps the idle worker out), took
+  // 7-8 s, past the game's 5 s wait; a short line now and every 15 minutes keeps it at ~1 s
+  if (edge) {
+    const warm = () => void edge.speak({ voice: 'en-GB-OliverNeural', text: 'Ready.' });
+    warm();
+    setInterval(warm, 15 * 60 * 1000).unref();
+  }
   console.log(
-    `[fpo-ai] listening on 127.0.0.1:${PORT}, provider ${PROVIDER ?? 'none (no key)'}, voices ${TTS_KEY ? `azure ${TTS_REGION}` : 'off (no key)'}`
+    `[fpo-ai] listening on 127.0.0.1:${PORT}, provider ${PROVIDER ?? 'none (no key)'}, voices ${[TTS_KEY && `azure ${TTS_REGION}`, edge && 'edge'].filter(Boolean).join(' + ') || 'off'}`
   );
 });
