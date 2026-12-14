@@ -4,6 +4,7 @@ import { AnimClipName, AthleteModelManager, SpawnedAthlete } from '../rendering/
 import { OpenDomainAiEngine, cleanAndCapWords, withTimeout } from '../voice/OpenDomainAiEngine';
 import { matchName, withoutName, type NameCandidate } from '../voice/NameMatcher';
 import { getAliases } from '../voice/nameAliases';
+import { playerFactsPrompt } from '../data/playerFacts';
 import type { VoiceCoachSystem } from '../voice/VoiceCoachSystem';
 import type { PlayerProfile, TeamConfig, VoiceLanguage, VoiceSettings } from '../types/game';
 
@@ -1404,7 +1405,8 @@ export class TrainingSession {
       `You are ${p.fullName}, a ${p.age}-year-old ${p.nationality} footballer (${p.primaryPosition}, personality: ${p.personality}), ` +
       `at training with ${this.teamName}. Your teammate ${v.from.profile.fullName} has just come over from the coach and says what is in ` +
       `the user message. Answer him in character, in ${tr ? 'Turkish (Türkçe)' : 'English'}, 5 to 14 words, plain spoken words, no emojis, ` +
-      `nothing but your words.`;
+      `nothing but your words. ` +
+      playerFactsPrompt(p);
     const out = await withTimeout(this.pairAi.askRaw(system, heard, this.getSettings(), false), 10000);
     if (this.visit !== v) return;
     let reply = out && !out.includes('{') ? cleanAndCapWords(out.replace(/^["“]|["”]$/g, ''), 16) : '';
@@ -1641,6 +1643,7 @@ export class TrainingSession {
           (allowed.includes('passing') ? `; "passing" = passing, pass and move, one-twos.` : '.')
         : `You stay in your current drill: never use "drill" (if he asks, explain why you stay).`,
       `"none": anything else (a question, a remark, small talk): answer it directly, with real facts and wit.`,
+      playerFactsPrompt(p),
       `"reply": what you say back, in ${langName}, 6 to 18 words, plain spoken words, no emojis; for an instruction, acknowledge it naturally.`,
       `If his words are unintelligible or clearly not meant for you, reply exactly {"action": "none", "drill": null, "reply": "[SKIP]"}.`,
     ].join(' ');

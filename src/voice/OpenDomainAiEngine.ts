@@ -1,4 +1,5 @@
 import { assetUrl } from '../assetUrl';
+import { playerFactsPrompt } from '../data/playerFacts';
 import { PlayerProfile, VoiceLanguage, VoiceSettings } from '../types/game';
 
 interface ChatTurn {
@@ -71,6 +72,7 @@ export class OpenDomainAiEngine {
         `2. Write a complete, self-contained answer in 10 to 18 words MAXIMUM (strictly under 20 words).`,
         `3. Plain spoken prose only: no markdown, no bullets, no emojis.`,
         `4. Live match context and both squads (mention ONLY if user asks about the game or players): ${matchSummary}. Local clock: ${nowTime}.`,
+        `5. ${playerFactsPrompt(playerPersona)}`,
       ].join(' ');
     }
 

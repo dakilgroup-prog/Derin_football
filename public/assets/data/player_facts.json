@@ -1,0 +1,4671 @@
+{
+ "source": "Wikidata (CC0), via English Wikipedia",
+ "fetched": "2026-12-13",
+ "players": {
+  "ws_001": {
+   "name": "Thibaut Courtois",
+   "wikidata": "Q73360",
+   "born": "1992-05-11",
+   "birthplace": "Bree, Belgium",
+   "citizenship": [
+    "Belgium"
+   ],
+   "father": [
+    "Thierry Courtois"
+   ],
+   "siblings": [
+    "Valérie Courtois"
+   ],
+   "children": 3,
+   "nicknames": [
+    "The Wall"
+   ],
+   "teams": [
+    "Belgium national under-18 football team (2009–2010)",
+    "K.R.C. Genk (2009–2011)",
+    "Atlético Madrid (2011–2014)",
+    "Chelsea F.C. (2011–2018)",
+    "Belgium men's national football team (2011–)",
+    "Real Madrid Club de Fútbol (2018–)"
+   ],
+   "awards": [
+    "The Best FIFA Goalkeeper (2018)",
+    "Premier League Golden Glove (2017)",
+    "Belgian Sportsman of the year (2014)"
+   ]
+  },
+  "ws_002": {
+   "name": "Alisson Becker",
+   "wikidata": "Q18237361",
+   "born": "1992-10-02",
+   "birthplace": "Novo Hamburgo, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "father": [
+    "José Agostinho"
+   ],
+   "parentsFrom": "wikipedia",
+   "siblings": [
+    "Muriel Gustavo Becker"
+   ],
+   "teams": [
+    "Brazil national under-17 football team (2009–2009)",
+    "S.C. Internacional (2013–2016)",
+    "Brazil national under-20 football team (2013–2013)",
+    "Brazil men's national football team (2015–)",
+    "AS Roma (2016–2018)",
+    "Liverpool F.C. (2018–)"
+   ],
+   "awards": [
+    "The Best FIFA Goalkeeper (2019)"
+   ]
+  },
+  "ws_003": {
+   "name": "Gianluigi Donnarumma",
+   "wikidata": "Q20830808",
+   "born": "1999-02-25",
+   "birthplace": "Castellammare di Stabia, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "siblings": [
+    "Antonio Donnarumma"
+   ],
+   "nicknames": [
+    "Gigio"
+   ],
+   "teams": [
+    "Italy national under-15 football team (2014–2014)",
+    "Italy national under-16 football team (2014–2014)",
+    "Italy national under-17 football team (2014–2015)",
+    "AC Milan (2015–2021)",
+    "Italy national under-21 football team (2016–2017)",
+    "Italy men's national association football team (2016–)",
+    "Paris Saint-Germain FC (2021–2025)",
+    "Manchester City F.C. (2025–)"
+   ],
+   "awards": [
+    "Knight of the Order of Merit of the Italian Republic (2021)"
+   ]
+  },
+  "ws_004": {
+   "name": "Ederson Moraes",
+   "wikidata": "Q17074511",
+   "born": "1993-08-17",
+   "birthplace": "Osasco, Brazil",
+   "citizenship": [
+    "Brazil",
+    "Portugal"
+   ],
+   "teams": [
+    "G.D. Ribeirão (2011–2012)",
+    "Rio Ave F.C. (2012–2015)",
+    "Brazil national under-20 football team (2014–2014)",
+    "S.L. Benfica (2015–2017)",
+    "S.L. Benfica B (2015–2015)",
+    "Manchester City F.C. (2017–2025)",
+    "Brazil men's national football team (2017–)",
+    "Fenerbahçe Istanbul (2025–)"
+   ]
+  },
+  "ws_005": {
+   "name": "Mike Maignan",
+   "wikidata": "Q17274709",
+   "born": "1995-07-03",
+   "birthplace": "Cayenne, France",
+   "citizenship": [
+    "France",
+    "Haiti"
+   ],
+   "teams": [
+    "France national under-16 association football team (2010–2011)",
+    "France national under-17 association football team (2011–2012)",
+    "Paris Saint-Germain FC Youth Academy (2012–2015)",
+    "France national under-18 association football team (2012–2013)",
+    "France national under-19 association football team (2013–2013)",
+    "France national under-20 association football team (2014–2014)",
+    "Lille OSC (2015–2021)",
+    "France national under-21 association football team (2015–2016)",
+    "France men's national association football team (2020–)",
+    "AC Milan (2021–)"
+   ]
+  },
+  "ws_006": {
+   "name": "Marc-André ter Stegen",
+   "wikidata": "Q160472",
+   "born": "1992-04-30",
+   "birthplace": "Mönchengladbach, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "teams": [
+    "Borussia Mönchengladbach (1996–2010)",
+    "Germany national under-16 football team (2007–2008)",
+    "Germany national under-17 association football team (2008–2009)",
+    "Germany national under-18 football team (2009–2010)",
+    "Borussia Mönchengladbach II (2009–2011)",
+    "Germany national under-19 football team (2010–2011)",
+    "Borussia Mönchengladbach (2011–2014)",
+    "Germany men's national association football team (2012–)",
+    "Germany national under-21 football team (2012–2015)",
+    "FC Barcelona (2014–)",
+    "Girona FC (2026–2026)",
+    "AFC Ajax (2026–)"
+   ]
+  },
+  "ws_007": {
+   "name": "Jan Oblak",
+   "wikidata": "Q2058682",
+   "born": "1993-01-07",
+   "birthplace": "Kranj, Slovenia",
+   "citizenship": [
+    "Slovenia"
+   ],
+   "father": [
+    "Matjaž Oblak"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Stojanka Majkić"
+   ],
+   "siblings": [
+    "Teja Oblak"
+   ],
+   "nicknames": [
+    "El Guardián"
+   ],
+   "teams": [
+    "NK Olimpija Ljubljana (2009–2010)",
+    "Slovenia national under-21 football team (2009–2013)",
+    "S.L. Benfica (2010–2014)",
+    "S.C. Beira-Mar (2010–2010)",
+    "S.C. Olhanense (2011–2011)",
+    "U.D. Leiria (2011–2012)",
+    "Slovenia men's national football team (2012–)",
+    "Rio Ave F.C. (2012–2013)",
+    "S.L. Benfica B (2013–2013)",
+    "Atlético Madrid (2014–)"
+   ]
+  },
+  "ws_008": {
+   "name": "Emiliano Martínez",
+   "wikidata": "Q3275904",
+   "born": "1992-09-01",
+   "birthplace": "Mar del Plata, Argentina",
+   "citizenship": [
+    "Argentina"
+   ],
+   "nicknames": [
+    "El Dibu"
+   ],
+   "teams": [
+    "Argentina national under-17 football team (2009–2009)",
+    "Argentina national under-20 football team (2009–2011)",
+    "Arsenal F.C. (2010–2020)",
+    "Oxford United F.C. (2012–2012)",
+    "Sheffield Wednesday F.C. (2013–2014)",
+    "Rotherham United F.C. (2015–2015)",
+    "Wolverhampton Wanderers F.C. (2015–2016)",
+    "Getafe CF (2017–2018)",
+    "Reading F.C. (2019–2019)",
+    "Aston Villa F.C. (2020–2026)",
+    "Argentina national football team (2021–)",
+    "Chelsea F.C. (2026–)"
+   ]
+  },
+  "ws_009": {
+   "name": "Gregor Kobel",
+   "wikidata": "Q36184031",
+   "born": "1997-12-06",
+   "birthplace": "Zurich, Switzerland",
+   "citizenship": [
+    "Switzerland"
+   ],
+   "father": [
+    "Peter Kobel"
+   ],
+   "teams": [
+    "TSG 1899 Hoffenheim (2016–2020)",
+    "Switzerland national under-21 football team (2016–2018)",
+    "VfB Stuttgart (2019–2020)",
+    "FC Augsburg (2019–2019)",
+    "FC Augsburg (2019–2019)",
+    "VfB Stuttgart (2020–2021)",
+    "Borussia Dortmund (2021–)",
+    "Switzerland men's national football team (2021–)"
+   ]
+  },
+  "ws_010": {
+   "name": "Yann Sommer",
+   "wikidata": "Q667596",
+   "born": "1988-12-17",
+   "birthplace": "Morges, Switzerland",
+   "citizenship": [
+    "Switzerland"
+   ],
+   "teams": [
+    "Switzerland national under-16 association football team (2003–2004)",
+    "Switzerland national under-17 association football team (2004–2005)",
+    "FC Basel (2005–2007)",
+    "Switzerland national under-19 association football team (2005–2007)",
+    "FC Basel (2007–2014)",
+    "FC Vaduz (2007–2009)",
+    "Switzerland national under-21 football team (2007–2011)",
+    "Grasshopper Club Zürich (2009–2010)",
+    "Switzerland men's national football team (2012–2024)",
+    "Borussia Mönchengladbach (2014–2023)",
+    "FC Bayern Munich (2023–2023)",
+    "Inter Milan (2023–2026)",
+    "Club Brugge K.V. (2026–)"
+   ]
+  },
+  "ws_011": {
+   "name": "Manuel Neuer",
+   "wikidata": "Q107365",
+   "born": "1986-03-27",
+   "birthplace": "Gelsenkirchen, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "nicknames": [
+    "Manu"
+   ],
+   "teams": [
+    "FC Schalke 04 II (2004–2008)",
+    "Germany national under-18 football team (2004–2004)",
+    "Germany national under-19 football team (2004–2005)",
+    "Germany national under-20 football team (2005–2006)",
+    "Schalke 04 (2006–2011)",
+    "Germany national under-21 football team (2006–2009)",
+    "Germany men's national association football team (2009–2026)",
+    "FC Bayern Munich (2011–)"
+   ],
+   "awards": [
+    "IFFHS World's Best Goalkeeper (2020)",
+    "Order of Merit of North Rhine-Westphalia (2019)",
+    "IFFHS World's Best Goalkeeper (2016)",
+    "IFFHS World's Best Goalkeeper (2015)",
+    "Golden Glove Award (2014)",
+    "IFFHS World's Best Goalkeeper (2014)",
+    "German Footballer of the Year (2014)",
+    "IFFHS World's Best Goalkeeper (2013)",
+    "German Footballer of the Year (2011)",
+    "Silbernes Lorbeerblatt (2010)",
+    "Fritz Walter Medal (2005)",
+    "Bavarian Order of Merit"
+   ]
+  },
+  "ws_012": {
+   "name": "David Raya",
+   "wikidata": "Q19665907",
+   "born": "1995-09-15",
+   "birthplace": "Barcelona, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Blackburn Rovers F.C. (2014–2019)",
+    "Southport F.C. (2014–2015)",
+    "Brentford F.C. (2019–2024)",
+    "Spain men's national football team (2022–)",
+    "Arsenal F.C. (2023–2024)",
+    "Arsenal F.C. (2024–)"
+   ]
+  },
+  "ws_013": {
+   "name": "Unai Simón",
+   "wikidata": "Q23908113",
+   "born": "1997-06-11",
+   "birthplace": "Vitoria-Gasteiz, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "CD Aurrerá de Vitoria (2010–2011)",
+    "Athletic Club (2011–2016)",
+    "Spain national under-16 association football team (2013–2013)",
+    "CD Baskonia (2014–2016)",
+    "Spain national under-18 football team (2015–2015)",
+    "Spain national under-19 football team (2015–2016)",
+    "Athletic Bilbao B (2016–2018)",
+    "Spain national under-21 association football team (2017–2019)",
+    "Athletic Club (2018–)",
+    "Spain men's national football team (2020–)",
+    "Spain national under-23 football team (2021–2021)"
+   ]
+  },
+  "ws_014": {
+   "name": "Diogo Costa",
+   "wikidata": "Q26255578",
+   "born": "1999-09-19",
+   "birthplace": "Rothrist, Switzerland",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-16 football team (2014–2015)",
+    "Portugal national under-17 football team (2015–2016)",
+    "Portugal national under-18 football team (2015–2015)",
+    "Portugal national under-19 football team (2016–2018)",
+    "FC Porto B (2017–2021)",
+    "Portugal national under-20 football team (2017–2019)",
+    "Portugal national under-21 football team (2018–2021)",
+    "FC Porto (2021–)",
+    "Portugal men's national football team (2021–)"
+   ]
+  },
+  "ws_015": {
+   "name": "Giorgi Mamardashvili",
+   "wikidata": "Q99529077",
+   "born": "2000-09-29",
+   "birthplace": "Tbilisi, Georgia",
+   "citizenship": [
+    "Georgia"
+   ],
+   "teams": [
+    "Georgia national under-17 football team (2016–2016)",
+    "FC Dinamo Tbilisi (2018–2021)",
+    "FC Rustavi (2019–2019)",
+    "Georgia national under-21 football team (2019–2023)",
+    "FC Lokomotivi Tbilisi (2020–2021)",
+    "Valencia CF (2021–2024)",
+    "Georgia men's national football team (2021–)",
+    "Liverpool F.C. (2024–)",
+    "Valencia CF (2024–2025)"
+   ]
+  },
+  "ws_016": {
+   "name": "Guglielmo Vicario",
+   "wikidata": "Q44083681",
+   "born": "1996-10-07",
+   "birthplace": "Udine, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "Udinese Calcio (2014–2016)",
+    "A.S.D. Comunale Fontanafredda (2014–2015)",
+    "Venezia F.C. (2015–2016)",
+    "Venezia F.C. (2016–2019)",
+    "Cagliari Calcio (2019–2022)",
+    "A.C. Perugia Calcio (2019–2020)",
+    "Empoli FC (2021–2022)",
+    "Empoli FC (2022–2023)",
+    "Tottenham Hotspur F.C. (2023–)",
+    "Italy men's national association football team (2024–)",
+    "Juventus FC (2026–)"
+   ]
+  },
+  "ws_017": {
+   "name": "Andriy Lunin",
+   "wikidata": "Q27342447",
+   "born": "1999-02-11",
+   "birthplace": "Berestyn, Ukraine",
+   "citizenship": [
+    "Ukraine"
+   ],
+   "teams": [
+    "FC Dnipro (2016–2017)",
+    "FC Zorya Luhansk (2017–2018)",
+    "Real Madrid Club de Fútbol (2018–)",
+    "CD Leganés (2018–2019)",
+    "Ukraine men's national football team (2018–)",
+    "Real Valladolid (2019–2020)",
+    "Real Oviedo (2020–2020)"
+   ],
+   "awards": [
+    "Order of Merit (Ukraine), 3rd class"
+   ]
+  },
+  "ws_018": {
+   "name": "Jordan Pickford",
+   "wikidata": "Q13014035",
+   "born": "1994-03-07",
+   "birthplace": "Washington, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-16 association football team (2009–2010)",
+    "England national under-17 association football team (2010–2011)",
+    "England national under-18 association football team (2010–2012)",
+    "Sunderland A.F.C. (2011–2017)",
+    "Darlington F.C. (2012–2012)",
+    "England national under-19 association football team (2012–2013)",
+    "Alfreton Town F.C. (2013–2013)",
+    "Burton Albion F.C. (2013–2013)",
+    "Carlisle United F.C. (2014–2014)",
+    "Bradford City A.F.C. (2014–2015)",
+    "Preston North End F.C. (2015–2016)",
+    "England national under-20 association football team (2015–2015)",
+    "England national under-21 association football team (2015–2017)",
+    "Everton F.C. (2017–)",
+    "England men's national association football team (2017–)"
+   ]
+  },
+  "ws_019": {
+   "name": "Mert Günok",
+   "wikidata": "Q1401328",
+   "born": "1989-03-01",
+   "birthplace": "Karabük, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "father": [
+    "Mahir Günok"
+   ],
+   "teams": [
+    "Turkey national under-17 football team (2005–2006)",
+    "Turkey national under-19 football team (2007–2008)",
+    "Fenerbahçe Istanbul (2008–2015)",
+    "Turkey national under-20 football team (2008–2008)",
+    "Turkey national under-21 football team (2009–2009)",
+    "Turkey A2 national football team (2011–)",
+    "Turkey men's national football team (2012–)",
+    "Bursaspor (2015–2017)",
+    "İstanbul Başakşehir F.K. (2017–2021)",
+    "Beşiktaş J.K. (2021–2026)",
+    "Fenerbahçe Istanbul (2026–)"
+   ]
+  },
+  "ws_020": {
+   "name": "Uğurcan Çakır",
+   "wikidata": "Q19610875",
+   "born": "1996-04-05",
+   "birthplace": "Antalya, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "Turkey national under-19 football team (2013–2014)",
+    "Trabzonspor (2014–2025)",
+    "Turkey national under-20 football team (2014–)",
+    "Trabzonspor (2015–2025)",
+    "Turkey national under-20 football team (2015–)",
+    "1461 Trabzon (2016–2016)",
+    "Galatasaray S.K. (2025–)"
+   ]
+  },
+  "ws_021": {
+   "name": "Virgil van Dijk",
+   "wikidata": "Q133903",
+   "born": "1991-07-08",
+   "birthplace": "Breda, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "father": [
+    "Ron van Dijk"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Hellen Chin Fo Sieeuw"
+   ],
+   "teams": [
+    "FC Groningen (2011–2013)",
+    "Netherlands national under-19 football team (2011–2011)",
+    "Netherlands national under-21 football team (2011–2013)",
+    "Celtic F.C. (2013–2015)",
+    "Netherlands national association football team (2015–)",
+    "Southampton F.C. (2015–2018)",
+    "Liverpool F.C. (2018–)"
+   ],
+   "awards": [
+    "UEFA Men's Player of the Year Award (2019)"
+   ]
+  },
+  "ws_022": {
+   "name": "Rúben Dias",
+   "wikidata": "Q21621168",
+   "born": "1997-05-14",
+   "birthplace": "Amadora, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-16 football team (2013–2013)",
+    "Portugal national under-17 football team (2013–2014)",
+    "Portugal national under-19 football team (2014–2016)",
+    "S.L. Benfica B (2015–2017)",
+    "Portugal national under-20 football team (2016–2017)",
+    "S.L. Benfica (2017–2020)",
+    "Portugal national under-21 football team (2017–2017)",
+    "Portugal men's national football team (2018–)",
+    "Manchester City F.C. (2020–)"
+   ]
+  },
+  "ws_023": {
+   "name": "William Saliba",
+   "wikidata": "Q56868118",
+   "born": "2001-03-24",
+   "birthplace": "Bondy, France",
+   "citizenship": [
+    "France"
+   ],
+   "teams": [
+    "AS Saint-Étienne (2018–2019)",
+    "Arsenal F.C. (2019–)",
+    "AS Saint-Étienne (2019–2020)",
+    "France national under-21 association football team (2021–2021)",
+    "Olympique de Marseille (2021–2022)",
+    "OGC Nice (2021–2021)",
+    "France men's national association football team (2022–)"
+   ]
+  },
+  "ws_024": {
+   "name": "Antonio Rüdiger",
+   "wikidata": "Q96755",
+   "born": "1993-03-03",
+   "birthplace": "Berlin, Margraviate of Brandenburg",
+   "citizenship": [
+    "Germany"
+   ],
+   "siblings": [
+    "Sahr Senesie"
+   ],
+   "teams": [
+    "Germany national under-18 football team (2010–2011)",
+    "VfB Stuttgart II (2011–2012)",
+    "Germany national under-19 football team (2011–2012)",
+    "VfB Stuttgart (2012–2016)",
+    "Germany national under-20 football team (2012–2012)",
+    "Germany national under-21 football team (2012–2013)",
+    "Germany men's national association football team (2014–2026)",
+    "AS Roma (2015–2016)",
+    "AS Roma (2016–2017)",
+    "Chelsea F.C. (2017–2022)",
+    "Real Madrid Club de Fútbol (2022–)"
+   ]
+  },
+  "ws_025": {
+   "name": "Gabriel Magalhães",
+   "wikidata": "Q25175970",
+   "born": "1997-12-19",
+   "birthplace": "Medellín, Colombia",
+   "citizenship": [
+    "Brazil"
+   ],
+   "teams": [
+    "Avaí Futebol Clube (2011–2016)",
+    "Avaí Futebol Clube (2016–2017)",
+    "Lille OSC (2017–2020)",
+    "ES Troyes AC (2017–2018)",
+    "Brazil national under-20 football team (2017–2017)",
+    "GNK Dinamo Zagreb (2018–2018)",
+    "Arsenal F.C. (2020–)",
+    "Brazil national under-23 football team (2020–2021)",
+    "Brazil men's national football team (2023–)"
+   ]
+  },
+  "ws_026": {
+   "name": "Alessandro Bastoni",
+   "wikidata": "Q28561068",
+   "born": "1999-04-13",
+   "birthplace": "Casalmaggiore, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "father": [
+    "Nicola"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "Atalanta BC (2016–2017)",
+    "Inter Milan (2017–)",
+    "Atalanta BC (2017–2018)",
+    "Parma Calcio 1913 (2018–2019)",
+    "Italy national under-21 football team (2018–2019)",
+    "Italy men's national association football team (2020–)"
+   ],
+   "awards": [
+    "Knight of the Order of Merit of the Italian Republic (2021)"
+   ]
+  },
+  "ws_027": {
+   "name": "Marquinhos",
+   "wikidata": "Q39230",
+   "born": "1994-05-14",
+   "birthplace": "São Paulo, Brazil",
+   "citizenship": [
+    "Brazil",
+    "Portugal"
+   ],
+   "teams": [
+    "Sport Club Corinthians Paulista Junior Team (2002–2011)",
+    "Brazil national under-17 football team (2010–2011)",
+    "S.C. Corinthians Paulista (2011–2012)",
+    "AS Roma (2012–2013)",
+    "Paris Saint-Germain FC (2013–)",
+    "Brazil men's national football team (2013–)",
+    "Brazil national under-20 football team (2014–2014)",
+    "Brazil national under-23 football team (2016–2016)"
+   ]
+  },
+  "ws_028": {
+   "name": "Achraf Hakimi",
+   "wikidata": "Q26932598",
+   "born": "1998-11-04",
+   "birthplace": "Madrid, Spain",
+   "citizenship": [
+    "Spain",
+    "Morocco"
+   ],
+   "spouse": [
+    "Hiba Abouk"
+   ],
+   "teams": [
+    "Real Madrid Castilla (2016–2017)",
+    "Morocco men's national football team (2016–)",
+    "Morocco national under-21 football team (2016–2024)",
+    "Real Madrid Club de Fútbol (2017–2020)",
+    "Borussia Dortmund (2018–2020)",
+    "Inter Milan (2020–2021)",
+    "Paris Saint-Germain FC (2021–)"
+   ],
+   "awards": [
+    "Officer of the Order of the Throne (2022)"
+   ]
+  },
+  "ws_029": {
+   "name": "Trent Alexander-Arnold",
+   "wikidata": "Q27569376",
+   "born": "1998-10-07",
+   "birthplace": "Liverpool, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-16 association football team (2013–2014)",
+    "England national under-17 association football team (2014–2015)",
+    "Liverpool F.C. (2016–2025)",
+    "England national under-18 association football team (2016–2016)",
+    "England national under-19 association football team (2016–2017)",
+    "England national under-21 association football team (2017–2018)",
+    "England men's national association football team (2018–)",
+    "Real Madrid Club de Fútbol (2025–)"
+   ]
+  },
+  "ws_030": {
+   "name": "Dani Carvajal",
+   "wikidata": "Q127452",
+   "born": "1992-01-11",
+   "birthplace": "Leganés, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Real Madrid Castilla (2010–2012)",
+    "Spain national under-19 football team (2010–2011)",
+    "Spain national under-18 football team (2010–2010)",
+    "Bayer 04 Leverkusen (2012–2013)",
+    "Spain national under-21 association football team (2012–2014)",
+    "Real Madrid Club de Fútbol (2013–2026)",
+    "Spain men's national football team (2014–2025)",
+    "Getafe CF (2026–)"
+   ]
+  },
+  "ws_031": {
+   "name": "Theo Hernández",
+   "wikidata": "Q23703372",
+   "born": "1997-10-06",
+   "birthplace": "Marseille, France",
+   "citizenship": [
+    "France"
+   ],
+   "father": [
+    "Jean-François Hernández"
+   ],
+   "siblings": [
+    "Lucas Hernandez"
+   ],
+   "teams": [
+    "Atlético Madrid B (2015–2017)",
+    "France national under-19 association football team (2015–2016)",
+    "France national under-18 association football team (2015–2015)",
+    "Deportivo Alavés (2016–2017)",
+    "France national under-20 association football team (2016–2016)",
+    "Atlético Madrid (2016–2016)",
+    "Real Madrid Club de Fútbol (2017–2019)",
+    "Real Sociedad (2018–2019)",
+    "AC Milan (2019–2025)",
+    "France men's national association football team (2021–)",
+    "Al Hilal SFC (2025–)"
+   ]
+  },
+  "ws_032": {
+   "name": "Joško Gvardiol",
+   "wikidata": "Q73400656",
+   "born": "2002-01-23",
+   "birthplace": "Zagreb, Croatia",
+   "citizenship": [
+    "Croatia"
+   ],
+   "father": [
+    "Tihomir"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Sanja"
+   ],
+   "teams": [
+    "GNK Dinamo Zagreb (2019–2020)",
+    "RB Leipzig (2020–2023)",
+    "GNK Dinamo Zagreb (2020–2021)",
+    "Croatia men's national football team (2021–)",
+    "Manchester City F.C. (2023–)"
+   ]
+  },
+  "ws_033": {
+   "name": "Alphonso Davies",
+   "wikidata": "Q23540953",
+   "born": "2000-11-02",
+   "birthplace": "Buduburam, Ghana",
+   "citizenship": [
+    "Canada",
+    "Liberia"
+   ],
+   "father": [
+    "Debeah Davies"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Victoria Davies"
+   ],
+   "teams": [
+    "Vancouver Whitecaps FC (2016–2018)",
+    "Canadian men's national soccer team (2017–)",
+    "FC Bayern Munich II (2018–2019)",
+    "FC Bayern Munich (2019–)"
+   ],
+   "awards": [
+    "Northern Star Award (2020)"
+   ]
+  },
+  "ws_034": {
+   "name": "Jules Koundé",
+   "wikidata": "Q47170176",
+   "born": "1998-11-12",
+   "birthplace": "14th arrondissement of Paris, France",
+   "citizenship": [
+    "France",
+    "Benin"
+   ],
+   "teams": [
+    "FC Girondins de Bordeaux II (2016–2017)",
+    "FC Girondins de Bordeaux (2017–2019)",
+    "Sevilla FC (2019–2022)",
+    "France national under-21 association football team (2020–2021)",
+    "France men's national association football team (2021–)",
+    "FC Barcelona (2022–)"
+   ]
+  },
+  "ws_035": {
+   "name": "Ronald Araújo",
+   "wikidata": "Q56332606",
+   "born": "1899-03-07",
+   "birthplace": "Rivera, Uruguay",
+   "citizenship": [
+    "Uruguay"
+   ],
+   "teams": [
+    "C.A. Rentistas (2016–2017)",
+    "Boston River (2017–2018)",
+    "Uruguay national under-18 football team (2017–2018)",
+    "Uruguay national under-20 football team (2018–2019)",
+    "FC Barcelona Atlètic (2018–2020)",
+    "FC Barcelona (2019–)",
+    "Uruguay men's national football team (2020–)",
+    "Liverpool F.C. (2026–)"
+   ]
+  },
+  "ws_036": {
+   "name": "Éder Militão",
+   "wikidata": "Q29950055",
+   "born": "1998-01-18",
+   "birthplace": "Sertãozinho, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "spouse": [
+    "Karoline Lima"
+   ],
+   "teams": [
+    "Brazil national under-17 football team (2015–2015)",
+    "São Paulo FC (2017–2018)",
+    "Brazil men's national football team (2018–)",
+    "FC Porto (2018–2019)",
+    "Real Madrid Club de Fútbol (2019–)"
+   ]
+  },
+  "ws_037": {
+   "name": "Alejandro Grimaldo",
+   "wikidata": "Q921324",
+   "born": "1995-09-20",
+   "birthplace": "Valencia, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Valencia CF Mestalla (2006–2008)",
+    "FC Barcelona Juvenil A (2008–2012)",
+    "FC Barcelona Atlètic (2011–2015)",
+    "Spain national under-16 association football team (2011–2011)",
+    "Spain national under-17 association football team (2011–2012)",
+    "Spain national under-19 football team (2012–2014)",
+    "Spain national under-21 association football team (2013–2016)",
+    "S.L. Benfica (2016–2023)",
+    "Bayer 04 Leverkusen (2023–2026)",
+    "Spain men's national football team (2023–)",
+    "Atlético Madrid (2026–)"
+   ]
+  },
+  "ws_038": {
+   "name": "Federico Dimarco",
+   "wikidata": "Q20204829",
+   "born": "1997-11-10",
+   "birthplace": "Milan, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "Italy national under-17 football team (2012–2014)",
+    "Inter Milan (2014–2017)",
+    "Italy national under-19 football team (2014–2016)",
+    "Ascoli Calcio 1898 FC (2016–2016)",
+    "Empoli FC (2016–2017)",
+    "FC Sion (2017–2018)",
+    "Italy national under-21 football team (2018–2019)",
+    "Inter Milan (2018–)",
+    "Parma Calcio 1913 (2018–2019)",
+    "Hellas Verona FC (2020–2021)",
+    "Italy men's national association football team (2022–)"
+   ]
+  },
+  "ws_039": {
+   "name": "Jeremie Frimpong",
+   "wikidata": "Q67198835",
+   "born": "2000-12-10",
+   "birthplace": "Amsterdam, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "Netherlands national under-19 football team (2018–2019)",
+    "Netherlands national under-20 football team (2018–2019)",
+    "Celtic F.C. (2019–2021)",
+    "Bayer 04 Leverkusen (2021–2025)",
+    "Netherlands national under-21 football team (2021–2022)",
+    "Netherlands national association football team (2023–)",
+    "Liverpool F.C. (2025–)"
+   ]
+  },
+  "ws_041": {
+   "name": "John Stones",
+   "wikidata": "Q2025900",
+   "born": "1994-05-28",
+   "birthplace": "Barnsley, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "Barnsley F.C. (2011–2013)",
+    "England national under-19 association football team (2012–2013)",
+    "Everton F.C. (2013–2016)",
+    "England national under-20 association football team (2013–2013)",
+    "England national under-21 association football team (2013–2015)",
+    "England men's national association football team (2014–)",
+    "Manchester City F.C. (2016–2026)",
+    "Inter Milan (2026–)"
+   ]
+  },
+  "ws_042": {
+   "name": "Kyle Walker",
+   "wikidata": "Q59108",
+   "born": "1990-05-28",
+   "birthplace": "Sheffield, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "children": 7,
+   "teams": [
+    "Sheffield United F.C. (2008–2009)",
+    "Northampton Town F.C. (2008–2008)",
+    "Tottenham Hotspur F.C. (2009–2017)",
+    "Sheffield United F.C. (2009–2010)",
+    "England national under-19 association football team (2009–2009)",
+    "Queens Park Rangers F.C. (2010–2011)",
+    "England national under-21 association football team (2010–2011)",
+    "Aston Villa F.C. (2011–2011)",
+    "England men's national association football team (2011–2025)",
+    "Manchester City F.C. (2017–2025)",
+    "AC Milan (2025–2025)",
+    "Burnley F.C. (2025–)"
+   ]
+  },
+  "ws_043": {
+   "name": "Nathan Aké",
+   "wikidata": "Q1755683",
+   "born": "1995-02-18",
+   "birthplace": "The Hague, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "Netherlands national under-17 football team (2011–2012)",
+    "Chelsea F.C. (2012–2017)",
+    "Netherlands national under-19 football team (2012–2013)",
+    "Netherlands national under-21 football team (2013–2016)",
+    "Reading F.C. (2015–2015)",
+    "Watford F.C. (2015–2016)",
+    "AFC Bournemouth (2016–2017)",
+    "AFC Bournemouth (2017–2020)",
+    "Netherlands national association football team (2017–)",
+    "Manchester City F.C. (2020–2026)",
+    "Fenerbahçe Istanbul (2026–)"
+   ]
+  },
+  "ws_044": {
+   "name": "Ibrahima Konaté",
+   "wikidata": "Q30301454",
+   "born": "1999-05-25",
+   "birthplace": "Paris, France",
+   "citizenship": [
+    "France",
+    "Mali"
+   ],
+   "father": [
+    "Hamady"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "France national under-16 association football team (2014–2015)",
+    "France national under-17 association football team (2015–2016)",
+    "FC Sochaux-Montbéliard II (2016–2017)",
+    "FC Sochaux-Montbéliard (2017–2017)",
+    "RB Leipzig (2017–2021)",
+    "France national under-19 association football team (2017–2017)",
+    "France national under-20 association football team (2018–2018)",
+    "France national under-21 association football team (2019–2021)",
+    "Liverpool F.C. (2021–2026)",
+    "France men's national association football team (2022–)",
+    "Real Madrid Club de Fútbol (2026–)"
+   ]
+  },
+  "ws_045": {
+   "name": "Andrew Robertson",
+   "wikidata": "Q15915040",
+   "born": "1994-03-11",
+   "birthplace": "Glasgow, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "Queen's Park F.C. (2012–2013)",
+    "Dundee United F.C. (2013–2014)",
+    "Scotland national under-21 football team (2013–2013)",
+    "Hull City A.F.C. (2014–2017)",
+    "Scotland men's national football team (2014–)",
+    "Liverpool F.C. (2017–2026)",
+    "Tottenham Hotspur F.C. (2026–)"
+   ]
+  },
+  "ws_046": {
+   "name": "Ben White",
+   "wikidata": "Q4889379"
+  },
+  "ws_047": {
+   "name": "Jurriën Timber",
+   "wikidata": "Q53952196",
+   "born": "2001-06-17",
+   "birthplace": "Utrecht, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "siblings": [
+    "Quinten Timber"
+   ],
+   "teams": [
+    "Netherlands national under-15 football team (2015–2015)",
+    "Netherlands national under-16 association football team (2016–2017)",
+    "Netherlands national under-17 football team (2017–2018)",
+    "Jong Ajax (2018–2021)",
+    "Netherlands national under-19 football team (2018–2019)",
+    "AFC Ajax (2019–2023)",
+    "Netherlands national under-21 football team (2020–2020)",
+    "Netherlands national association football team (2021–)",
+    "Arsenal F.C. (2023–)"
+   ]
+  },
+  "ws_048": {
+   "name": "Riccardo Calafiori",
+   "wikidata": "Q97999586",
+   "born": "2002-05-19",
+   "birthplace": "Rome, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "Italy national under-15 football team (2017–2017)",
+    "Italy national under-16 football team (2017–2018)",
+    "Italy national under-17 football team (2018–2018)",
+    "Italy national under-19 football team (2020–2020)",
+    "AS Roma (2020–2022)",
+    "Italy national under-21 football team (2021–2024)",
+    "Genoa CFC (2022–2022)",
+    "FC Basel (2022–2023)",
+    "Bologna F.C. 1909 (2023–2024)",
+    "Italy men's national association football team (2024–)",
+    "Arsenal F.C. (2024–)"
+   ]
+  },
+  "ws_049": {
+   "name": "Cristian Romero",
+   "wikidata": "Q28058687",
+   "born": "1998-04-27",
+   "birthplace": "Córdoba, Argentina",
+   "citizenship": [
+    "Argentina"
+   ],
+   "teams": [
+    "Club Atlético Belgrano (2016–2018)",
+    "Genoa CFC (2018–2019)",
+    "Juventus FC (2019–2021)",
+    "Genoa CFC (2019–2020)",
+    "Atalanta BC (2020–2021)",
+    "Atalanta BC (2021–2022)",
+    "Tottenham Hotspur F.C. (2021–2022)",
+    "Argentina national football team (2021–)",
+    "Tottenham Hotspur F.C. (2022–2026)",
+    "Atlético Madrid (2026–)"
+   ]
+  },
+  "ws_050": {
+   "name": "Micky van de Ven",
+   "wikidata": "Q69812902",
+   "born": "2001-04-19",
+   "birthplace": "Wormer, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "FC Volendam (2019–2021)",
+    "VfL Wolfsburg (2021–2023)",
+    "Netherlands national under-21 football team (2022–2023)",
+    "Tottenham Hotspur F.C. (2023–)",
+    "Netherlands national association football team (2023–)"
+   ]
+  },
+  "ws_051": {
+   "name": "Pedro Porro",
+   "wikidata": "Q44080929",
+   "born": "1999-09-13",
+   "birthplace": "Don Benito, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "FC Barcelona (2010–2017)",
+    "Girona FC (2017–2019)",
+    "Manchester City F.C. (2019–2022)",
+    "Real Valladolid (2019–2020)",
+    "Spain national under-21 association football team (2019–2020)",
+    "Sporting CP (2020–2022)",
+    "Spain men's national football team (2021–)",
+    "Sporting CP (2022–2023)",
+    "Tottenham Hotspur F.C. (2023–2023)",
+    "Tottenham Hotspur F.C. (2023–)"
+   ]
+  },
+  "ws_052": {
+   "name": "Destiny Udogie",
+   "wikidata": "Q73825355",
+   "born": "2002-11-28",
+   "birthplace": "Verona, Italy",
+   "citizenship": [
+    "Italy",
+    "Nigeria"
+   ],
+   "teams": [
+    "Hellas Verona FC (2020–2022)",
+    "Udinese Calcio (2021–2022)",
+    "Udinese Calcio (2022–2022)",
+    "Tottenham Hotspur F.C. (2022–)",
+    "Udinese Calcio (2022–2023)",
+    "Italy men's national association football team (2023–)",
+    "Italy national under-17 football team",
+    "Italy national under-18 football team",
+    "Italy national under-19 football team",
+    "Italy national under-20 football team",
+    "Italy national under-21 football team"
+   ]
+  },
+  "ws_053": {
+   "name": "Lisandro Martínez",
+   "wikidata": "Q30881092",
+   "born": "1998-01-18",
+   "birthplace": "Gualeguay, Argentina",
+   "citizenship": [
+    "Argentina"
+   ],
+   "teams": [
+    "Newell's Old Boys (2017–2018)",
+    "Argentina national under-20 football team (2017–2018)",
+    "Defensa y Justicia (2017–2018)",
+    "Defensa y Justicia (2018–2019)",
+    "Argentina national under-23 football team (2019–2019)",
+    "AFC Ajax (2019–2022)",
+    "Argentina national football team (2019–)",
+    "Manchester United F.C. (2022–)"
+   ]
+  },
+  "ws_054": {
+   "name": "Matthijs de Ligt",
+   "wikidata": "Q26259982",
+   "born": "1999-08-12",
+   "birthplace": "Leiderdorp, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "AFC Ajax (2016–2019)",
+    "Netherlands national association football team (2017–)",
+    "Juventus FC (2019–2022)",
+    "FC Bayern Munich (2022–2024)",
+    "Manchester United F.C. (2024–)"
+   ],
+   "awards": [
+    "Talent of the year (2018)",
+    "Kopa Trophy"
+   ]
+  },
+  "ws_055": {
+   "name": "Reece James",
+   "wikidata": "Q39076401",
+   "born": "1999-12-08",
+   "birthplace": "Redbridge, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "siblings": [
+    "Lauren James"
+   ],
+   "teams": [
+    "England national under-18 association football team (2017–2017)",
+    "England national under-19 association football team (2017–2018)",
+    "England national under-20 association football team (2017–2019)",
+    "Chelsea F.C. (2018–)",
+    "Wigan Athletic F.C. (2018–2019)",
+    "England national under-21 association football team (2019–2019)",
+    "England men's national association football team (2020–)"
+   ]
+  },
+  "ws_056": {
+   "name": "Dayot Upamecano",
+   "wikidata": "Q20723878",
+   "born": "1998-10-27",
+   "birthplace": "Évreux, France",
+   "citizenship": [
+    "France",
+    "Senegal"
+   ],
+   "teams": [
+    "France national under-16 association football team (2014–2014)",
+    "France national under-17 association football team (2014–2015)",
+    "FC Red Bull Salzburg (2015–2017)",
+    "FC Liefering (2015–2016)",
+    "France national under-18 association football team (2015–2016)",
+    "RB Leipzig (2017–2021)",
+    "France national under-21 association football team (2018–2021)",
+    "France men's national association football team (2020–)",
+    "FC Bayern Munich (2021–)"
+   ]
+  },
+  "ws_057": {
+   "name": "Kim Min-jae",
+   "wikidata": "Q6409143"
+  },
+  "ws_058": {
+   "name": "Jonathan Tah",
+   "wikidata": "Q14640027",
+   "born": "1996-02-11",
+   "birthplace": "Hamburg, Holy Roman Empire",
+   "citizenship": [
+    "Germany"
+   ],
+   "teams": [
+    "Germany national under-16 football team (2011–2012)",
+    "Germany national under-17 association football team (2012–2013)",
+    "Hamburger SV (2013–2015)",
+    "Hamburger SV II (2013–2014)",
+    "Fortuna Düsseldorf (2014–2015)",
+    "Germany national under-19 football team (2014–2015)",
+    "Bayer 04 Leverkusen (2015–2025)",
+    "Germany national under-21 football team (2015–2019)",
+    "Germany men's national association football team (2016–)",
+    "FC Bayern Munich (2025–)"
+   ]
+  },
+  "ws_059": {
+   "name": "Nico Schlotterbeck",
+   "wikidata": "Q62015814",
+   "born": "1999-12-01",
+   "birthplace": "Waiblingen, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "siblings": [
+    "Keven Schlotterbeck"
+   ],
+   "teams": [
+    "Germany national under-18 football team (2017–2017)",
+    "Germany national under-19 football team (2017–2018)",
+    "SC Freiburg II (2018–2020)",
+    "Germany national under-20 football team (2018–2018)",
+    "SC Freiburg (2019–2022)",
+    "Germany national under-21 football team (2019–2021)",
+    "1. FC Union Berlin (2020–2021)",
+    "Borussia Dortmund (2022–)",
+    "Germany men's national association football team (2022–)"
+   ]
+  },
+  "ws_060": {
+   "name": "Pau Cubarsí",
+   "wikidata": "Q118473161",
+   "born": "2007-01-22",
+   "birthplace": "Estanyol, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Girona FC (2014–2018)",
+    "Spain national under-15 association football team (2022–2022)",
+    "Spain national under-16 association football team (2022–2022)",
+    "Spain national under-17 association football team (2022–2023)",
+    "FC Barcelona (2023–)",
+    "FC Barcelona Atlètic (2023–2024)",
+    "Spain men's national football team (2024–)",
+    "Spain national under-21 association football team (2024–2024)",
+    "Spain national under-23 football team (2024–2024)"
+   ]
+  },
+  "ws_061": {
+   "name": "Alejandro Balde",
+   "wikidata": "Q105681392",
+   "born": "2003-10-18",
+   "birthplace": "Barcelona, Spain",
+   "citizenship": [
+    "Spain",
+    "Dominican Republic"
+   ],
+   "teams": [
+    "CE Sant Gabriel (2009–2010)",
+    "RCD Espanyol de Barcelona (2010–2011)",
+    "FC Barcelona (2011–2021)",
+    "FC Barcelona Atlètic (2020–2022)",
+    "FC Barcelona (2021–)",
+    "Spain men's national football team (2022–2023)"
+   ]
+  },
+  "ws_062": {
+   "name": "Nuno Mendes",
+   "wikidata": "Q1037795"
+  },
+  "ws_063": {
+   "name": "Benjamin Pavard",
+   "wikidata": "Q19599124",
+   "born": "1996-03-28",
+   "birthplace": "Maubeuge, France",
+   "citizenship": [
+    "France"
+   ],
+   "spouse": [
+    "Kleofina Pnishi"
+   ],
+   "children": 1,
+   "teams": [
+    "Lille OSC II (2014–2016)",
+    "Lille OSC (2015–2016)",
+    "France national under-21 association football team (2015–2017)",
+    "France national under-19 association football team (2015–2015)",
+    "VfB Stuttgart (2016–2019)",
+    "France men's national association football team (2017–)",
+    "FC Bayern Munich (2019–2023)",
+    "Inter Milan (2023–)",
+    "Olympique de Marseille (2025–2026)"
+   ],
+   "awards": [
+    "Knight of the Legion of Honour (2018)"
+   ]
+  },
+  "ws_064": {
+   "name": "Denzel Dumfries",
+   "wikidata": "Q19882816",
+   "born": "1996-04-18",
+   "birthplace": "Rotterdam, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "Sparta Rotterdam (2014–2017)",
+    "Aruba men's national football team (2014–2014)",
+    "Netherlands national under-21 football team (2016–2018)",
+    "SC Heerenveen (2017–2018)",
+    "Netherlands national association football team (2018–)",
+    "PSV Eindhoven (2018–2021)",
+    "Inter Milan (2021–2026)",
+    "Real Madrid Club de Fútbol (2026–)"
+   ]
+  },
+  "ws_065": {
+   "name": "Francesco Acerbi",
+   "wikidata": "Q531302",
+   "born": "1988-02-10",
+   "birthplace": "Vizzolo Predabissi, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "AC Pavia 1911 (2006–2010)",
+    "Spezia Calcio (2007–2008)",
+    "A.C. Renate (2007–2007)",
+    "US Triestina Calcio 1918 (2007–2007)",
+    "Italy national under-20 football team (2008–2008)",
+    "AS Reggina 1914 (2010–2011)",
+    "Genoa CFC (2011–2013)",
+    "AC ChievoVerona (2011–2012)",
+    "AC Milan (2012–2013)",
+    "AC ChievoVerona (2013–2013)",
+    "US Sassuolo Calcio (2013–2018)",
+    "Genoa CFC (2013–2013)",
+    "Italy men's national association football team (2014–2023)",
+    "SS Lazio (2018–2023)",
+    "Inter Milan (2022–2023)",
+    "Inter Milan (2023–2026)"
+   ],
+   "awards": [
+    "Knight of the Order of Merit of the Italian Republic (2021)"
+   ]
+  },
+  "ws_066": {
+   "name": "Aymeric Laporte",
+   "wikidata": "Q3855340",
+   "born": "1994-05-27",
+   "birthplace": "Agen, France",
+   "citizenship": [
+    "France",
+    "Spain"
+   ],
+   "teams": [
+    "SU Agen Football (2000–2009)",
+    "Aviron Bayonnais FC (2009–2010)",
+    "Athletic Club (2010–2011)",
+    "CD Baskonia (2011–2012)",
+    "France national under-17 association football team (2011–2011)",
+    "France national under-18 association football team (2011–2012)",
+    "France national under-19 association football team (2012–2013)",
+    "Athletic Bilbao B (2012–2012)",
+    "Athletic Club (2012–2018)",
+    "France national under-21 association football team (2013–2016)",
+    "Manchester City F.C. (2018–2023)",
+    "Al-Nassr (2023–2025)",
+    "Athletic Club (2025–)",
+    "Spain men's national football team (6202–)"
+   ]
+  },
+  "ws_067": {
+   "name": "João Cancelo",
+   "wikidata": "Q6298063",
+   "born": "1994-05-27",
+   "birthplace": "Barreiro, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-16 football team (2010–2010)",
+    "Portugal national under-17 football team (2010–2011)",
+    "Portugal national under-18 football team (2011–2012)",
+    "S.L. Benfica B (2012–2014)",
+    "Portugal national under-19 football team (2012–2012)",
+    "Portugal national under-20 football team (2013–2014)",
+    "S.L. Benfica (2014–2015)",
+    "Valencia CF (2014–2015)",
+    "Portugal national under-21 football team (2014–2017)",
+    "Valencia CF (2015–2018)",
+    "Portugal men's national football team (2016–)",
+    "Inter Milan (2017–2018)",
+    "Juventus FC (2018–2019)",
+    "Manchester City F.C. (2019–2024)",
+    "FC Barcelona (2023–2024)",
+    "FC Bayern Munich (2023–2023)",
+    "Al Hilal SFC (2024–2026)",
+    "FC Barcelona (2026–2026)",
+    "FC Barcelona (2026–)"
+   ]
+  },
+  "ws_068": {
+   "name": "Kieran Trippier",
+   "wikidata": "Q1083432",
+   "born": "1990-09-19",
+   "birthplace": "Bury, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-18 association football team (2007–2007)",
+    "England national under-19 association football team (2008–2009)",
+    "Manchester City F.C. (2009–2012)",
+    "England national under-20 association football team (2009–2009)",
+    "Barnsley F.C. (2010–2010)",
+    "Barnsley F.C. (2010–2011)",
+    "England national under-21 association football team (2010–2011)",
+    "Burnley F.C. (2011–2012)",
+    "Burnley F.C. (2012–2015)",
+    "Tottenham Hotspur F.C. (2015–2019)",
+    "England men's national association football team (2017–2024)",
+    "Atlético Madrid (2019–2022)",
+    "Newcastle United F.C. (2022–2026)",
+    "Wolverhampton Wanderers F.C. (2026–)"
+   ]
+  },
+  "ws_069": {
+   "name": "Ferdi Kadıoğlu",
+   "wikidata": "Q26719541",
+   "born": "1999-10-07",
+   "birthplace": "Arnhem, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands",
+    "Canada",
+    "Turkey"
+   ],
+   "teams": [
+    "Netherlands national under-16 association football team (2015–2015)",
+    "Netherlands national under-17 football team (2015–2016)",
+    "Netherlands national under-18 association football team (2016–2016)",
+    "N.E.C. (2016–2018)",
+    "Netherlands national under-19 football team (2017–2018)",
+    "Netherlands national under-21 football team (2018–2021)",
+    "Fenerbahçe Istanbul (2018–2024)",
+    "Turkey men's national football team (2022–)",
+    "Brighton & Hove Albion F.C. (2024–)"
+   ]
+  },
+  "ws_070": {
+   "name": "Abdülkerim Bardakcı",
+   "wikidata": "Q318069",
+   "born": "1994-09-07",
+   "birthplace": "Meram district, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "Konyaspor (2011–)",
+    "Turkey national under-19 football team (2011–2013)",
+    "Turkey national under-20 football team (2012–)",
+    "Turkey national under-18 football team (2012–2012)",
+    "Turkey national under-21 football team (2013–)",
+    "Anadolu Selçukluspor (2014–2014)",
+    "Adana Demirspor (2014–2015)",
+    "Galatasaray S.K."
+   ]
+  },
+  "ws_071": {
+   "name": "Merih Demiral",
+   "wikidata": "Q29047921",
+   "born": "1998-03-05",
+   "birthplace": "Karamürsel district, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "nicknames": [
+    "Savunma bakanı"
+   ],
+   "teams": [
+    "Turkey national under-17 football team (2014–2015)",
+    "Turkey national youth football team (2015–2015)",
+    "Turkey national under-19 football team (2015–2017)",
+    "Fenerbahçe S.K. U21 (2016–2016)",
+    "Turkey national under-21 football team (2016–2018)",
+    "Atlético Clube Alcanenense (2016–2017)",
+    "Sporting CP B (2017–2017)",
+    "Sporting CP B (2017–2018)",
+    "Sporting CP (2017–2019)",
+    "Turkey national under-20 football team (2018–2018)",
+    "Turkey men's national football team (2018–)",
+    "Alanyaspor (2018–2019)",
+    "US Sassuolo Calcio (2019–2019)",
+    "Juventus FC (2019–2022)",
+    "Alanyaspor (2019–2019)",
+    "US Sassuolo Calcio (2019–2019)",
+    "Atalanta BC (2021–2022)",
+    "Atalanta BC (2022–2023)",
+    "Al Ahli FC (2023–)"
+   ]
+  },
+  "ws_072": {
+   "name": "Davinson Sánchez",
+   "wikidata": "Q20737387",
+   "born": "1996-06-12",
+   "birthplace": "Caloto, Colombia",
+   "citizenship": [
+    "Colombia"
+   ],
+   "mother": [
+    "Esther Mina"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "Atlético Nacional (2013–2016)",
+    "Colombia national under-17 football team (2013–2013)",
+    "Colombia national under-20 football team (2014–)",
+    "Colombia Olympic football team (2016–)",
+    "Colombia men's national football team",
+    "Tottenham Hotspur F.C."
+   ],
+   "awards": [
+    "AFC Ajax–player of the year (2017)"
+   ]
+  },
+  "ws_073": {
+   "name": "Mats Hummels",
+   "wikidata": "Q110053",
+   "born": "1988-12-16",
+   "birthplace": "Bergisch Gladbach, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "father": [
+    "Hermann Hummels"
+   ],
+   "mother": [
+    "Ulla Holthoff"
+   ],
+   "parentsFrom": "wikipedia",
+   "siblings": [
+    "Jonas Hummels"
+   ],
+   "spouse": [
+    "Cathy Hummels"
+   ],
+   "children": 1,
+   "teams": [
+    "FC Bayern Munich II (2005–2008)",
+    "Germany national under-21 football team (2007–2010)",
+    "FC Bayern Munich (2007–2009)",
+    "Germany national under-20 football team (2007–2007)",
+    "Borussia Dortmund (2008–2009)",
+    "Borussia Dortmund (2009–2016)",
+    "Germany men's national association football team (2010–2023)",
+    "FC Bayern Munich (2016–2019)",
+    "Borussia Dortmund (2019–2024)",
+    "AS Roma (2024–2025)"
+   ],
+   "awards": [
+    "German Sportspersonality of the Year (2011)",
+    "Bayerischer Sportpreis"
+   ]
+  },
+  "ws_074": {
+   "name": "Çağlar Söyüncü",
+   "wikidata": "Q19612578",
+   "born": "1996-05-23",
+   "birthplace": "İzmir, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "Altınordu F.K. (2014–2016)",
+    "Turkey national under-18 football team (2014–2014)",
+    "Turkey national under-20 football team (2015–2015)",
+    "Turkey national under-21 football team (2015–2015)",
+    "Turkey national under-19 football team (2015–2015)",
+    "Turkey men's national football team (2016–)",
+    "SC Freiburg (2016–2018)",
+    "Leicester City F.C. (2018–2023)",
+    "Atlético Madrid (2023–2024)",
+    "Fenerbahçe Istanbul (2024–2024)",
+    "Fenerbahçe Istanbul (2024–2026)",
+    "Çorum FK (2026–)"
+   ]
+  },
+  "ws_075": {
+   "name": "Rodri",
+   "wikidata": "Q20994118",
+   "born": "1996-06-22",
+   "birthplace": "Madrid, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "CF Rayo Majadahonda (2006–2007)",
+    "Atlético Madrid Juvenil (2007–2013)",
+    "Spain national under-16 association football team (2012–2012)",
+    "Villarreal CF Youth (2013–2015)",
+    "Villarreal CF B (2015–2015)",
+    "Villarreal CF (2015–2018)",
+    "Spain national under-19 football team (2015–2015)",
+    "Spain national under-21 association football team (2017–2017)",
+    "Spain men's national football team (2018–)",
+    "Atlético Madrid (2018–2019)",
+    "Manchester City F.C. (2019–2026)",
+    "FC Barcelona (2026–)"
+   ],
+   "awards": [
+    "Ballon d'Or (2024)"
+   ]
+  },
+  "ws_076": {
+   "name": "Jude Bellingham",
+   "wikidata": "Q66241169",
+   "born": "2003-06-29",
+   "birthplace": "Stourbridge, United Kingdom",
+   "citizenship": [
+    "England"
+   ],
+   "father": [
+    "Mark Bellingham"
+   ],
+   "mother": [
+    "Denise Bellingham"
+   ],
+   "siblings": [
+    "Jobe Bellingham"
+   ],
+   "teams": [
+    "England national under-16 association football team (2018–2019)",
+    "Birmingham City F.C. (2019–2020)",
+    "England national under-17 association football team (2019–2019)",
+    "Borussia Dortmund (2020–2023)",
+    "England national under-21 association football team (2020–2020)",
+    "England men's national association football team (2020–)",
+    "Real Madrid Club de Fútbol (2023–)"
+   ],
+   "awards": [
+    "Kopa Trophy"
+   ]
+  },
+  "ws_077": {
+   "name": "Kevin De Bruyne",
+   "wikidata": "Q357984",
+   "born": "1991-06-28",
+   "birthplace": "Drongen, Belgium",
+   "citizenship": [
+    "Belgium"
+   ],
+   "father": [
+    "Herwig"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Anne"
+   ],
+   "teams": [
+    "K.R.C. Genk (2008–2012)",
+    "Belgium national under-19 football team (2009–2009)",
+    "Belgium men's national football team (2010–)",
+    "Belgium national under-21 football team (2011–2011)",
+    "SV Werder Bremen (2012–2013)",
+    "Chelsea F.C. (2012–2014)",
+    "VfL Wolfsburg (2014–2015)",
+    "Manchester City F.C. (2015–2025)",
+    "SSC Napoli (2025–)"
+   ],
+   "awards": [
+    "German Footballer of the Year (2014)"
+   ]
+  },
+  "ws_078": {
+   "name": "Federico Valverde",
+   "wikidata": "Q19509544",
+   "born": "1998-07-22",
+   "birthplace": "Montevideo, Uruguay",
+   "citizenship": [
+    "Uruguay"
+   ],
+   "teams": [
+    "Uruguay national under-17 football team (2014–2015)",
+    "Club Atlético Peñarol (2015–2016)",
+    "Uruguay national under-18 football team (2015–2015)",
+    "Real Madrid Castilla (2016–2017)",
+    "Uruguay national under-20 football team (2016–2016)",
+    "Uruguay men's national football team (2017–)",
+    "Deportivo de A Coruña (2017–2018)",
+    "Real Madrid Club de Fútbol (2018–)"
+   ]
+  },
+  "ws_079": {
+   "name": "Jamal Musiala",
+   "wikidata": "Q96072055",
+   "born": "2003-02-26",
+   "birthplace": "Stuttgart, Germany",
+   "citizenship": [
+    "Germany",
+    "United Kingdom"
+   ],
+   "father": [
+    "Daniel Richard"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "England national under-15 association football team (2016–2017)",
+    "England national under-16 association football team (2018–2019)",
+    "Germany national under-16 football team (2018–2018)",
+    "England national under-17 association football team (2019–2020)",
+    "FC Bayern Munich II (2020–2020)",
+    "England national under-21 association football team (2020–2020)",
+    "FC Bayern Munich (2020–)",
+    "Germany men's national association football team (2021–)"
+   ],
+   "awards": [
+    "Bayerischer Sportpreis (2023)"
+   ]
+  },
+  "ws_080": {
+   "name": "Florian Wirtz",
+   "wikidata": "Q94699949",
+   "born": "2003-05-03",
+   "birthplace": "Pulheim, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "father": [
+    "Hans-Joachim"
+   ],
+   "parentsFrom": "wikipedia",
+   "siblings": [
+    "Juliane Wirtz"
+   ],
+   "teams": [
+    "Germany national under-15 football team (2018–2018)",
+    "Germany national under-16 football team (2018–2019)",
+    "Germany national under-17 association football team (2019–2020)",
+    "Bayer 04 Leverkusen (2020–2025)",
+    "Germany national under-21 football team (2020–2021)",
+    "Germany men's national association football team (2021–)",
+    "Liverpool F.C. (2025–)"
+   ]
+  },
+  "ws_081": {
+   "name": "Martin Ødegaard",
+   "wikidata": "Q16902219",
+   "born": "1998-12-17",
+   "birthplace": "Drammen, Norway",
+   "citizenship": [
+    "Norway"
+   ],
+   "father": [
+    "Hans Erik Ødegaard"
+   ],
+   "spouse": [
+    "Helene Spilling Ødegaard"
+   ],
+   "children": 1,
+   "teams": [
+    "Norway national under-15 association football team (2013–2013)",
+    "Norway national under-16 association football team (2013–2014)",
+    "Norway national under-17 association football team (2014–2014)",
+    "Norway national under-21 association football team (2014–2018)",
+    "Norway men's national association football team (2014–)",
+    "Strømsgodset TF (2014–2015)",
+    "Real Madrid Club de Fútbol (2015–2021)",
+    "SC Heerenveen (2017–2018)",
+    "SBV Vitesse (2018–2019)",
+    "Real Sociedad (2019–2020)",
+    "Arsenal F.C. (2021–2021)",
+    "Arsenal F.C. (2021–)"
+   ]
+  },
+  "ws_082": {
+   "name": "Declan Rice",
+   "wikidata": "Q30007142",
+   "born": "1999-01-14",
+   "birthplace": "Kingston upon Thames, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "West Ham United F.C. (2015–2023)",
+    "Republic of Ireland national under-17 football team (2015–2016)",
+    "Republic of Ireland national under-19 football team (2016–2017)",
+    "Republic of Ireland national under-21 football team (2017–2018)",
+    "Republic of Ireland men's national association football team (2018–2018)",
+    "England men's national association football team (2019–)",
+    "Arsenal F.C. (2023–)"
+   ]
+  },
+  "ws_083": {
+   "name": "Pedri",
+   "wikidata": "Q66606355",
+   "born": "2002-11-25",
+   "birthplace": "Tegueste, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "father": [
+    "Fernando"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "UD Tegueste (2013–2015)",
+    "CD Laguna de Tenerife (2015–2018)",
+    "UD Las Palmas (2018–2019)",
+    "UD Las Palmas (2019–2020)",
+    "Spain national under-17 association football team (2019–2019)",
+    "Spain national under-18 football team (2019–2019)",
+    "FC Barcelona (2020–)",
+    "Spain national under-19 football team (2020–2020)",
+    "Spain national under-21 association football team (2020–2020)",
+    "Spain national under-23 football team (2021–2021)",
+    "Spain men's national football team (2021–)"
+   ],
+   "awards": [
+    "Kopa Trophy"
+   ]
+  },
+  "ws_084": {
+   "name": "Cole Palmer",
+   "wikidata": "Q99760796",
+   "born": "2002-05-06",
+   "birthplace": "Wythenshawe, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-16 association football team (2017–2017)",
+    "England national under-17 association football team (2019–2019)",
+    "England national under-18 association football team (2019–2019)",
+    "Manchester City F.C. (2020–2023)",
+    "England national under-21 association football team (2021–2023)",
+    "Chelsea F.C. (2023–)",
+    "England men's national association football team (2023–)"
+   ]
+  },
+  "ws_085": {
+   "name": "Bruno Fernandes",
+   "wikidata": "Q4979316",
+   "born": "1994-09-08",
+   "birthplace": "Maia, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Novara Calcio (2012–2013)",
+    "Portugal national under-19 football team (2012–2012)",
+    "Udinese Calcio (2013–2016)",
+    "Portugal national under-20 football team (2014–2014)",
+    "Portugal national under-21 football team (2014–2017)",
+    "Portugal Olympic football team (2016–2016)",
+    "U.C. Sampdoria (2016–2017)",
+    "Sporting CP (2017–2020)",
+    "Portugal men's national football team (2017–)",
+    "Manchester United F.C. (2020–)"
+   ]
+  },
+  "ws_086": {
+   "name": "Bernardo Silva",
+   "wikidata": "Q15521306",
+   "born": "1994-08-10",
+   "birthplace": "Lisbon, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "S.L. Benfica B (2013–2015)",
+    "S.L. Benfica (2013–2015)",
+    "Portugal national under-19 football team (2013–2013)",
+    "Portugal national under-21 football team (2013–2015)",
+    "AS Monaco FC (2014–2015)",
+    "AS Monaco FC (2015–2017)",
+    "Portugal men's national football team (2015–)",
+    "Manchester City F.C. (2017–2026)",
+    "Real Madrid Club de Fútbol (2026–)"
+   ]
+  },
+  "ws_087": {
+   "name": "Nicolò Barella",
+   "wikidata": "Q20090225",
+   "born": "1997-02-07",
+   "birthplace": "Cagliari, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "Italy national under-15 football team (2012–2012)",
+    "Italy national under-16 football team (2012–2013)",
+    "Italy national under-17 football team (2013–2014)",
+    "Italy national under-18 football team (2014–2015)",
+    "Cagliari Calcio (2014–2020)",
+    "Italy national under-19 football team (2015–2016)",
+    "Como 1907 (2016–2016)",
+    "Italy national under-21 football team (2017–2019)",
+    "Italy men's national association football team (2018–)",
+    "Inter Milan (2019–2020)",
+    "Inter Milan (2020–)"
+   ],
+   "awards": [
+    "Knight of the Order of Merit of the Italian Republic (2021)"
+   ]
+  },
+  "ws_088": {
+   "name": "Hakan Çalhanoğlu",
+   "wikidata": "Q763465",
+   "born": "1994-02-08",
+   "birthplace": "Mannheim, Germany",
+   "citizenship": [
+    "Germany",
+    "Turkey"
+   ],
+   "siblings": [
+    "Muhammed Çalhanoğlu"
+   ],
+   "teams": [
+    "Turkey national under-17 football team (2010–2011)",
+    "Turkey national under-16 football team (2010–2010)",
+    "Karlsruher SC (2011–2013)",
+    "Turkey national under-19 football team (2011–2013)",
+    "Turkey national under-21 football team (2012–2012)",
+    "Hamburger SV (2013–2014)",
+    "Turkey men's national football team (2013–)",
+    "Bayer 04 Leverkusen (2014–2017)",
+    "AC Milan (2017–2021)",
+    "Inter Milan (2021–)"
+   ]
+  },
+  "ws_089": {
+   "name": "Eduardo Camavinga",
+   "wikidata": "Q62960177",
+   "born": "2002-11-10",
+   "birthplace": "Cabinda, Angola",
+   "citizenship": [
+    "France",
+    "Democratic Republic of the Congo",
+    "Angola"
+   ],
+   "teams": [
+    "Stade Rennais FC B (2018–2019)",
+    "Stade Rennais F.C. (2019–2021)",
+    "France national under-21 association football team (2019–2022)",
+    "France men's national association football team (2020–)",
+    "Real Madrid Club de Fútbol (2021–)"
+   ]
+  },
+  "ws_090": {
+   "name": "Aurélien Tchouaméni",
+   "wikidata": "Q46951844",
+   "born": "2000-01-27",
+   "birthplace": "Rouen, France",
+   "citizenship": [
+    "France",
+    "Cameroon"
+   ],
+   "teams": [
+    "France national under-16 association football team (2015–2016)",
+    "France national under-17 association football team (2016–2017)",
+    "France national under-18 association football team (2017–2018)",
+    "FC Girondins de Bordeaux (2018–2020)",
+    "France national under-19 association football team (2018–2018)",
+    "France national under-20 association football team (2019–2019)",
+    "AS Monaco FC (2020–2022)",
+    "France national under-21 association football team (2021–2021)",
+    "France men's national association football team (2021–)",
+    "Real Madrid Club de Fútbol (2022–)"
+   ]
+  },
+  "ws_091": {
+   "name": "Vitinha",
+   "wikidata": "Q66818509",
+   "born": "2000-02-13",
+   "birthplace": "Faro, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "father": [
+    "Vitor Manuel"
+   ],
+   "teams": [
+    "Portugal national under-17 football team (2017–2017)",
+    "Portugal national under-18 football team (2018–2018)",
+    "Portugal national under-19 football team (2018–2019)",
+    "FC Porto B (2019–2020)",
+    "Portugal national under-21 football team (2019–2021)",
+    "FC Porto (2020–2022)",
+    "Wolverhampton Wanderers F.C. (2020–2021)",
+    "Paris Saint-Germain FC (2022–)",
+    "Portugal men's national football team (2022–)"
+   ]
+  },
+  "ws_092": {
+   "name": "Alexis Mac Allister",
+   "wikidata": "Q33297140",
+   "born": "1998-12-24",
+   "birthplace": "Santa Rosa, Argentina",
+   "citizenship": [
+    "Argentina"
+   ],
+   "father": [
+    "Carlos Mac Allister"
+   ],
+   "siblings": [
+    "Francis Mac Allister",
+    "Kevin Mac Allister"
+   ],
+   "teams": [
+    "Argentinos Juniors (2016–2019)",
+    "Brighton & Hove Albion F.C. (2019–2023)",
+    "Argentinos Juniors (2019–2019)",
+    "Boca Juniors (2019–2020)",
+    "Argentina national football team (2019–)",
+    "Argentina national under-23 football team (2020–2021)",
+    "Liverpool F.C. (2023–)"
+   ]
+  },
+  "ws_093": {
+   "name": "Frenkie de Jong",
+   "wikidata": "Q19898898",
+   "born": "1997-05-12",
+   "birthplace": "Arkel, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "Willem II (2015–2015)",
+    "Netherlands national under-19 football team (2015–2016)",
+    "Jong Ajax (2015–2016)",
+    "AFC Ajax (2016–2019)",
+    "Netherlands national under-21 football team (2017–2017)",
+    "Netherlands national association football team (2018–)",
+    "FC Barcelona (2019–)"
+   ]
+  },
+  "ws_094": {
+   "name": "Gavi",
+   "wikidata": "Q108111889",
+   "born": "2004-08-05",
+   "birthplace": "Los Palacios y Villafranca, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Spain national under-15 association football team (2018–2020)",
+    "Spain national under-16 association football team (2019–2020)",
+    "FC Barcelona Atlètic (2020–2021)",
+    "Spain national under-18 football team (2020–2021)",
+    "FC Barcelona (2021–)",
+    "Spain men's national football team (2021–)"
+   ],
+   "awards": [
+    "Kopa Trophy"
+   ]
+  },
+  "ws_095": {
+   "name": "Dani Olmo",
+   "wikidata": "Q19560313",
+   "born": "1998-05-07",
+   "birthplace": "Terrassa, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "father": [
+    "Miquel Olmo Forte"
+   ],
+   "teams": [
+    "RCD Espanyol de Barcelona (2006–2007)",
+    "FC Barcelona (2007–2014)",
+    "Spain national under-16 association football team (2014–2014)",
+    "GNK Dinamo Zagreb (2015–2020)",
+    "Spain national under-17 association football team (2015–2015)",
+    "GNK Dinamo Zagreb Academy (2015–2017)",
+    "Spain national under-18 football team (2016–2016)",
+    "Spain national under-21 association football team (2018–2019)",
+    "Spain men's national football team (2019–)",
+    "RB Leipzig (2020–2024)",
+    "FC Barcelona (2024–)"
+   ]
+  },
+  "ws_096": {
+   "name": "Joshua Kimmich",
+   "wikidata": "Q13865408",
+   "born": "1995-02-08",
+   "birthplace": "Rottweil, Germany",
+   "citizenship": [
+    "Canda"
+   ],
+   "teams": [
+    "RB Leipzig (2013–2015)",
+    "Germany national under-21 football team (2014–2015)",
+    "FC Bayern Munich (2015–)",
+    "Germany men's national association football team (2016–)"
+   ]
+  },
+  "ws_097": {
+   "name": "İlkay Gündoğan",
+   "wikidata": "Q161089",
+   "born": "1990-10-24",
+   "birthplace": "Gelsenkirchen, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "siblings": [
+    "Ilker Gündoğan"
+   ],
+   "spouse": [
+    "Sara Arfaoui"
+   ],
+   "teams": [
+    "VfL Bochum II (2008–2009)",
+    "Germany national under-18 football team (2008–2008)",
+    "Germany national under-19 football team (2008–2009)",
+    "1. FC Nürnberg (2009–2011)",
+    "Germany national under-20 football team (2009–2010)",
+    "Germany national under-21 football team (2010–2012)",
+    "Germany men's national association football team (2011–2024)",
+    "Borussia Dortmund (2011–2016)",
+    "Borussia Dortmund II (2012–2012)",
+    "Manchester City F.C. (2016–2023)",
+    "FC Barcelona (2023–2024)",
+    "Manchester City F.C. (2024–2025)",
+    "Galatasaray S.K. (2025–)"
+   ],
+   "awards": [
+    "German Footballer of the Year (2023)"
+   ]
+  },
+  "ws_098": {
+   "name": "Luka Modrić",
+   "wikidata": "Q483837",
+   "born": "1985-09-09",
+   "birthplace": "Zadar, Croatia",
+   "citizenship": [
+    "Croatia"
+   ],
+   "teams": [
+    "Croatia national under-17 football team (2001–2001)",
+    "HŠK Zrinjski Mostar (2003–2004)",
+    "GNK Dinamo Zagreb (2003–2008)",
+    "Croatia national under-19 football team (2003–2004)",
+    "NK Inter Zaprešić (2004–2005)",
+    "Croatia national under-21 football team (2004–2005)",
+    "Croatia men's national football team (2006–)",
+    "Tottenham Hotspur F.C. (2008–2012)",
+    "Real Madrid Club de Fútbol (2012–2025)",
+    "AC Milan (2025–)"
+   ],
+   "awards": [
+    "Ballon d'Or (2018)",
+    "FIFA World Player of the Year (2018)",
+    "UEFA Men's Player of the Year Award (2018)",
+    "World Cup Golden Ball (2018)"
+   ]
+  },
+  "ws_099": {
+   "name": "Toni Kroos",
+   "wikidata": "Q131234",
+   "born": "1990-01-04",
+   "birthplace": "Greifswald, Holy Roman Empire",
+   "citizenship": [
+    "Germany"
+   ],
+   "mother": [
+    "Birgit Kämmer"
+   ],
+   "siblings": [
+    "Felix Kroos"
+   ],
+   "children": 3,
+   "teams": [
+    "FC Bayern Munich (2007–2014)",
+    "Germany national under-21 football team (2008–2009)",
+    "Bayer 04 Leverkusen (2009–2010)",
+    "Germany men's national association football team (2010–2024)",
+    "Real Madrid Club de Fútbol (2014–2024)"
+   ],
+   "awards": [
+    "Cross of the Order of Merit of the Federal Republic of Germany (2025)",
+    "Bambi Award (2024)",
+    "German Footballer of the Year (2024)",
+    "Order of Merit of Mecklenburg-West Pomerania (2024)",
+    "KiKA Award (2024)",
+    "German Footballer of the Year (2018)",
+    "Golden Hen (2017)",
+    "Persönlichkeit des Jahres (Fußball) (2016)",
+    "Silbernes Lorbeerblatt (2010)",
+    "Fritz Walter Medal (2008)"
+   ]
+  },
+  "ws_100": {
+   "name": "Granit Xhaka",
+   "wikidata": "Q514427",
+   "born": "1992-09-27",
+   "birthplace": "Basel, Switzerland",
+   "citizenship": [
+    "Switzerland"
+   ],
+   "siblings": [
+    "Taulant Xhaka"
+   ],
+   "teams": [
+    "Switzerland national under-17 association football team (2008–2009)",
+    "Switzerland national under-18 association football team (2009–2010)",
+    "FC Basel (2010–2012)",
+    "Switzerland national under-19 association football team (2010–2011)",
+    "Switzerland national under-21 football team (2010–2011)",
+    "Switzerland men's national football team (2011–)",
+    "Borussia Mönchengladbach (2012–2016)",
+    "Arsenal F.C. (2016–2023)",
+    "Bayer 04 Leverkusen (2023–2025)",
+    "Sunderland A.F.C. (2025–)"
+   ]
+  },
+  "ws_101": {
+   "name": "Bruno Guimarães",
+   "wikidata": "Q58323172",
+   "born": "1997-11-16",
+   "birthplace": "Rio de Janeiro, Brazil",
+   "citizenship": [
+    "Brazil",
+    "Spain"
+   ],
+   "teams": [
+    "Grêmio Osasco Audax (2015–2017)",
+    "Club Athletico Paranaense (2017–2020)",
+    "Audax São Paulo Esporte Clube (2017–2017)",
+    "Brazil national under-23 football team (2019–2021)",
+    "Olympique Lyonnais (2020–2022)",
+    "Brazil men's national football team (2020–)",
+    "Newcastle United F.C. (2022–2026)",
+    "Arsenal F.C. (2026–)"
+   ]
+  },
+  "ws_102": {
+   "name": "Sandro Tonali",
+   "wikidata": "Q43402334",
+   "born": "2000-05-08",
+   "birthplace": "Lodi, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "Brescia Calcio (2016–2021)",
+    "Italy national under-19 football team (2018–2018)",
+    "Italy national under-21 football team (2019–2023)",
+    "Italy men's national association football team (2019–)",
+    "AC Milan (2020–2021)",
+    "AC Milan (2021–2023)",
+    "Newcastle United F.C. (2023–2026)",
+    "Tottenham Hotspur F.C. (2026–)"
+   ]
+  },
+  "ws_103": {
+   "name": "Dominik Szoboszlai",
+   "wikidata": "Q30134278",
+   "born": "2000-10-25",
+   "birthplace": "Székesfehérvár, Hungary",
+   "citizenship": [
+    "Hungary"
+   ],
+   "father": [
+    "Zsolt Szoboszlai"
+   ],
+   "teams": [
+    "Hungary national under-17 football team (2016–2017)",
+    "Hungary national under-19 football team (2016–2018)",
+    "FC Liefering (2017–2018)",
+    "Hungary national under-21 football team (2017–2018)",
+    "FC Red Bull Salzburg (2018–2023)",
+    "Hungary men's national football team (2019–)",
+    "RB Leipzig (2021–2023)",
+    "Liverpool F.C. (2023–)"
+   ]
+  },
+  "ws_104": {
+   "name": "Ryan Gravenberch",
+   "wikidata": "Q56257870",
+   "born": "2002-05-16",
+   "birthplace": "Amsterdam, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "siblings": [
+    "Danzell Gravenberch"
+   ],
+   "teams": [
+    "Jong Ajax (2018–2020)",
+    "Netherlands national under-17 football team (2018–2018)",
+    "Netherlands national under-19 football team (2018–2020)",
+    "AFC Ajax (2020–2022)",
+    "Netherlands national under-21 football team (2020–2023)",
+    "Netherlands national association football team (2021–)",
+    "FC Bayern Munich (2022–2023)",
+    "Liverpool F.C. (2023–)"
+   ]
+  },
+  "ws_105": {
+   "name": "Enzo Fernández",
+   "wikidata": "Q96105248",
+   "born": "2001-01-17",
+   "birthplace": "General San Martín, Argentina",
+   "citizenship": [
+    "Argentina"
+   ],
+   "children": 2,
+   "teams": [
+    "Club Atlético River Plate (2019–2022)",
+    "Defensa y Justicia (2020–2021)",
+    "S.L. Benfica (2022–2023)",
+    "Argentina national football team (2022–)",
+    "Chelsea F.C. (2023–2026)",
+    "Manchester City F.C. (2026–)"
+   ]
+  },
+  "ws_106": {
+   "name": "Moisés Caicedo",
+   "wikidata": "Q87715532",
+   "born": "2001-11-02",
+   "birthplace": "Santo Domingo, Ecuador",
+   "citizenship": [
+    "Ecuador"
+   ],
+   "teams": [
+    "Independiente del Valle (2019–2021)",
+    "Ecuador men's national football team (2020–)",
+    "Brighton & Hove Albion F.C. (2021–2023)",
+    "Beerschot A.C. (2021–2022)",
+    "Chelsea F.C. (2023–)"
+   ]
+  },
+  "ws_107": {
+   "name": "João Neves",
+   "wikidata": "Q113551733",
+   "born": "2004-09-27",
+   "birthplace": "Tavira, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-15 football team (2019–2019)",
+    "Portugal national under-19 football team (2021–2023)",
+    "S.L. Benfica B (2022–2022)",
+    "S.L. Benfica (2022–2024)",
+    "Portugal national under-21 football team (2023–2023)",
+    "Portugal men's national football team (2023–)",
+    "Paris Saint-Germain FC (2024–)"
+   ]
+  },
+  "ws_108": {
+   "name": "Warren Zaïre-Emery",
+   "wikidata": "Q111280241",
+   "born": "2006-03-08",
+   "birthplace": "Montreuil, France",
+   "citizenship": [
+    "France"
+   ],
+   "father": [
+    "Franck Emery"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "France national under-16 association football team (2021–2021)",
+    "Paris Saint-Germain FC (2022–)",
+    "France national under-17 association football team (2022–2022)",
+    "France national under-18 association football team (2022–2023)",
+    "France national under-19 association football team (2022–2023)",
+    "France national under-21 association football team (2023–2023)",
+    "France men's national association football team (2023–)"
+   ]
+  },
+  "ws_109": {
+   "name": "Fabián Ruiz",
+   "wikidata": "Q18637930",
+   "born": "1996-04-03",
+   "birthplace": "Los Palacios y Villafranca, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Real Betis cantera (2004–2014)",
+    "Real Betis Balompié (2014–2018)",
+    "Real Betis B (2014–2015)",
+    "Spain national under-19 football team (2015–2015)",
+    "Elche CF (2017–2017)",
+    "Spain national under-21 association football team (2017–2019)",
+    "SSC Napoli (2018–2022)",
+    "Spain men's national football team (2019–)",
+    "Paris Saint-Germain FC (2022–)"
+   ]
+  },
+  "ws_110": {
+   "name": "Martín Zubimendi",
+   "wikidata": "Q63384759",
+   "born": "1999-02-02",
+   "birthplace": "San Sebastián, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Antiguoko (2006–2011)",
+    "Real Sociedad (2011–2016)",
+    "Antiguoko (2011–2013)",
+    "CD Berio FT (2016–2018)",
+    "Real Sociedad B (2016–2020)",
+    "Spain national under-17 association football team (2016–2016)",
+    "Spain national under-19 football team (2017–2017)",
+    "Real Sociedad (2019–2025)",
+    "Spain national under-21 association football team (2020–2021)",
+    "Spain national under-23 football team (2021–2021)",
+    "Spain men's national football team (2021–)",
+    "Arsenal F.C. (2025–)"
+   ]
+  },
+  "ws_111": {
+   "name": "Mikel Merino",
+   "wikidata": "Q17612631",
+   "born": "1996-06-22",
+   "birthplace": "Pamplona, Spain",
+   "citizenship": [
+    "Shobra"
+   ],
+   "father": [
+    "Ángel Miguel Merino Torres"
+   ],
+   "teams": [
+    "Osasuna B (2013–2014)",
+    "Club Atlético Osasuna (2014–2016)",
+    "Spain national under-19 football team (2014–2015)",
+    "Borussia Dortmund (2016–2017)",
+    "Spain national under-21 association football team (2016–2019)",
+    "Newcastle United F.C. (2017–2018)",
+    "Newcastle United F.C. (2017–2017)",
+    "Real Sociedad (2018–2024)",
+    "Spain men's national football team (2020–)",
+    "Spain national under-23 football team (2021–2021)",
+    "Arsenal F.C. (2024–)",
+    "CD Amigó",
+    "CA Osasuna Juvenil"
+   ]
+  },
+  "ws_112": {
+   "name": "Arda Güler",
+   "wikidata": "Q108159340",
+   "born": "2005-02-25",
+   "birthplace": "Altındağ, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "nicknames": [
+    "Turkish Messi",
+    "Cerebro"
+   ],
+   "teams": [
+    "Fenerbahçe Istanbul (2021–2023)",
+    "Turkey national under-17 football team (2021–2022)",
+    "Turkey men's national football team (2022–)",
+    "Real Madrid Club de Fútbol (2023–)"
+   ],
+   "awards": [
+    "UEFA Club Football Awards"
+   ]
+  },
+  "ws_113": {
+   "name": "Xavi Simons",
+   "wikidata": "Q65925174",
+   "born": "2003-04-21",
+   "birthplace": "Amsterdam, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "father": [
+    "Regillio Simons"
+   ],
+   "teams": [
+    "Netherlands national under-15 football team (2018–2018)",
+    "Netherlands national under-16 association football team (2019–2019)",
+    "Netherlands national under-17 football team (2019–2019)",
+    "Paris Saint-Germain FC (2021–2022)",
+    "Netherlands national under-19 football team (2021–2021)",
+    "PSV Eindhoven (2022–2023)",
+    "Netherlands national under-21 football team (2022–2022)",
+    "Netherlands national association football team (2022–)",
+    "Paris Saint-Germain FC (2023–2025)",
+    "RB Leipzig (2023–2025)",
+    "RB Leipzig (2025–2025)",
+    "Tottenham Hotspur F.C. (2025–)"
+   ]
+  },
+  "ws_114": {
+   "name": "James Maddison",
+   "wikidata": "Q17517177",
+   "born": "1996-11-23",
+   "birthplace": "Coventry, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "Coventry City F.C. (2013–2016)",
+    "Norwich City F.C. (2016–2018)",
+    "Coventry City F.C. (2016–2016)",
+    "Aberdeen F.C. (2016–2017)",
+    "England national under-21 association football team (2017–2019)",
+    "Leicester City F.C. (2018–2023)",
+    "England men's national association football team (2019–)",
+    "Tottenham Hotspur F.C. (2023–)"
+   ]
+  },
+  "ws_115": {
+   "name": "Kobbie Mainoo",
+   "wikidata": "Q114703020",
+   "born": "2005-04-19",
+   "birthplace": "Stockport, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-17 association football team (2021–2022)",
+    "England national under-18 association football team (2022–)",
+    "Manchester United F.C. (2022–)",
+    "England national under-19 association football team (2023–)",
+    "England men's national association football team (2024–)"
+   ]
+  },
+  "ws_116": {
+   "name": "João Palhinha",
+   "wikidata": "Q16236952",
+   "born": "1995-07-09",
+   "birthplace": "Lisbon, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-18 football team (2011–2011)",
+    "Portugal national under-19 football team (2013–2013)",
+    "Sporting CP B (2014–2017)",
+    "Moreirense F.C. (2015–2016)",
+    "Portugal national under-20 football team (2015–2015)",
+    "Sporting CP (2016–2022)",
+    "B-SAD (2016–2017)",
+    "S.C. Braga (2018–2020)",
+    "Portugal men's national football team (2021–)",
+    "Fulham F.C. (2022–2024)",
+    "FC Bayern Munich (2024–2026)",
+    "Tottenham Hotspur F.C. (2025–2026)",
+    "S.L. Benfica (2026–)"
+   ]
+  },
+  "ws_117": {
+   "name": "Leon Goretzka",
+   "wikidata": "Q520721",
+   "born": "1995-02-06",
+   "birthplace": "Bochum, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "father": [
+    "Konrad"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Katharina"
+   ],
+   "teams": [
+    "Germany national under-16 football team (2010–2011)",
+    "Germany national under-17 association football team (2011–2012)",
+    "VfL Bochum (2012–2013)",
+    "Germany national under-19 football team (2012–2013)",
+    "Schalke 04 (2013–2018)",
+    "Germany national under-21 football team (2013–2015)",
+    "Germany men's national association football team (2014–)",
+    "FC Schalke 04 II (2015–2015)",
+    "FC Bayern Munich (2018–2026)",
+    "Aston Villa F.C. (2026–)"
+   ]
+  },
+  "ws_118": {
+   "name": "Aleksandar Pavlović",
+   "wikidata": "Q124465144"
+  },
+  "ws_119": {
+   "name": "Tijjani Reijnders",
+   "wikidata": "Q39500352",
+   "born": "1998-07-29",
+   "birthplace": "Zwolle, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "father": [
+    "Martin Reynders"
+   ],
+   "siblings": [
+    "Eliano Reijnders"
+   ],
+   "teams": [
+    "Jong AZ (2017–2021)",
+    "PEC Zwolle (2017–2017)",
+    "AZ Alkmaar (2018–2023)",
+    "Netherlands national under-20 football team (2018–2019)",
+    "RKC Waalwijk (2020–2020)",
+    "AC Milan (2023–2025)",
+    "Netherlands national association football team (2023–)",
+    "Manchester City F.C. (2025–2026)",
+    "Al Qadsiah FC (2026–)"
+   ]
+  },
+  "ws_120": {
+   "name": "Teun Koopmeiners",
+   "wikidata": "Q39498277",
+   "born": "1998-02-28",
+   "birthplace": "Castricum, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "Netherlands national under-17 football team (2015–2015)",
+    "Netherlands national under-18 association football team (2015–2016)",
+    "Jong AZ (2016–2018)",
+    "Netherlands national under-19 football team (2016–2017)",
+    "AZ Alkmaar (2017–2021)",
+    "Netherlands national under-20 football team (2017–2018)",
+    "Netherlands national under-21 football team (2018–2021)",
+    "Netherlands national association football team (2020–)",
+    "Atalanta BC (2021–2024)",
+    "Juventus FC (2024–)"
+   ]
+  },
+  "ws_121": {
+   "name": "Lucas Paquetá",
+   "wikidata": "Q30089624",
+   "born": "1997-08-27",
+   "birthplace": "Rio de Janeiro, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "teams": [
+    "Clube de Regatas do Flamengo (2016–2019)",
+    "Brazil men's national football team (2018–)",
+    "AC Milan (2019–2020)",
+    "Olympique Lyonnais (2020–2022)",
+    "West Ham United F.C. (2022–2026)",
+    "Clube de Regatas do Flamengo (2026–)"
+   ]
+  },
+  "ws_122": {
+   "name": "Youri Tielemans",
+   "wikidata": "Q14327453",
+   "born": "1997-05-07",
+   "birthplace": "Sint-Pieters-Leeuw, Belgium",
+   "citizenship": [
+    "Belgium"
+   ],
+   "teams": [
+    "Belgium national under-16 association football team (2012–2013)",
+    "R.S.C. Anderlecht (2013–2017)",
+    "Belgium national under-21 football team (2013–2016)",
+    "Belgium men's national football team (2016–)",
+    "AS Monaco FC (2017–2019)",
+    "Leicester City F.C. (2019–2019)",
+    "Leicester City F.C. (2019–2023)",
+    "Aston Villa F.C. (2023–2026)",
+    "Manchester United F.C. (2026–)"
+   ],
+   "awards": [
+    "Belgian professional football awards (2017)",
+    "Belgian Ebony Shoe (2017)"
+   ]
+  },
+  "ws_123": {
+   "name": "Orkun Kökçü",
+   "wikidata": "Q56788302",
+   "born": "2000-12-29",
+   "birthplace": "Haarlem, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands",
+    "Turkey"
+   ],
+   "siblings": [
+    "Ozan Kökcü"
+   ],
+   "teams": [
+    "Netherlands national under-17 football team (2017–2017)",
+    "Netherlands national under-18 association football team (2017–2017)",
+    "Feyenoord Rotterdam (2018–2023)",
+    "Netherlands national under-19 football team (2018–2019)",
+    "Turkey national under-21 football team (2019–2019)",
+    "Turkey men's national football team (2020–)",
+    "S.L. Benfica (2023–2026)",
+    "Beşiktaş J.K. (2025–2026)",
+    "Beşiktaş J.K. (2026–)"
+   ],
+   "awards": [
+    "Dutch Footballer of the Year"
+   ]
+  },
+  "ws_124": {
+   "name": "İsmail Yüksek",
+   "wikidata": "Q97320541",
+   "born": "1999-01-26",
+   "birthplace": "İznik, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "Gölcükspor (2018–2020)",
+    "Fenerbahçe Istanbul (2020–)",
+    "Balıkesirspor (2020–2021)",
+    "Adana Demirspor (2021–2021)",
+    "Bursaspor (2021–2022)",
+    "Turkey men's national football team (2022–)"
+   ]
+  },
+  "ws_125": {
+   "name": "Vinícius Júnior",
+   "wikidata": "Q28973866",
+   "born": "2000-07-12",
+   "birthplace": "São Gonçalo, Brazil",
+   "citizenship": [
+    "Brazil",
+    "Spain"
+   ],
+   "teams": [
+    "Brazil national under-15 football team (2015–2016)",
+    "Brazil national under-17 football team (2016–2017)",
+    "Clube de Regatas do Flamengo (2017–2018)",
+    "Real Madrid Club de Fútbol (2018–)",
+    "Real Madrid Castilla (2018–2018)",
+    "Brazil national under-20 football team (2018–2019)",
+    "Brazil men's national football team (2019–)"
+   ]
+  },
+  "ws_126": {
+   "name": "Lamine Yamal",
+   "wikidata": "Q113704154",
+   "born": "2007-07-13",
+   "birthplace": "Esplugues de Llobregat, Spain",
+   "citizenship": [
+    "Spain",
+    "Equatorial Guinea",
+    "Morocco"
+   ],
+   "father": [
+    "Mounir Nasraoui"
+   ],
+   "mother": [
+    "Sheila Ebana"
+   ],
+   "siblings": [
+    "Keyne Yamal",
+    "Baraa Nasraoui"
+   ],
+   "teams": [
+    "FC Barcelona Juvenil A (2014–2023)",
+    "Spain national under-16 association football team (2021–2021)",
+    "Spain national under-15 association football team (2021–2021)",
+    "Spain national under-15 association football team (2022–2022)",
+    "Spain national under-17 association football team (2022–2023)",
+    "Spain national under-19 football team (2022–2022)",
+    "Spain men's national football team (2023–)",
+    "FC Barcelona (2023–)",
+    "FC Barcelona Atlètic (2023–2023)"
+   ],
+   "awards": [
+    "Kopa Trophy (2026)",
+    "La Liga Player of the Month (2025)",
+    "La Liga Player of the Month (2025)",
+    "Kopa Trophy (2025)",
+    "La Liga Player of the Month (2024)",
+    "Kopa Trophy (2024)"
+   ]
+  },
+  "ws_127": {
+   "name": "Mohamed Salah",
+   "wikidata": "Q1354960",
+   "born": "1992-06-15",
+   "birthplace": "Nagrig, Egypt",
+   "citizenship": [
+    "Egypt"
+   ],
+   "spouse": [
+    "magy"
+   ],
+   "children": 3,
+   "nicknames": [
+    "The Pharaoh"
+   ],
+   "teams": [
+    "Al Mokawloon Al Arab SC (2010–2012)",
+    "Egypt men's national football team (2011–)",
+    "FC Basel (2012–2014)",
+    "Chelsea F.C. (2014–2015)",
+    "ACF Fiorentina (2015–2015)",
+    "AS Roma (2015–2016)",
+    "AS Roma (2016–2017)",
+    "Liverpool F.C. (2017–2026)",
+    "Trabzonspor (2026–)"
+   ],
+   "awards": [
+    "title of honor (2025)",
+    "title of honor (2025)",
+    "Premier League Golden Boot (2025)",
+    "title of honor (2025)",
+    "gold medal (2024)",
+    "title of honor (2024)",
+    "gold medal (2023)",
+    "silver medal (2022)",
+    "title of honor (2022)",
+    "title of honor (2022)",
+    "Premier League Golden Boot (2022)",
+    "title of honor (2022)",
+    "gold medal (2021)",
+    "gold medal (2021)"
+   ]
+  },
+  "ws_128": {
+   "name": "Bukayo Saka",
+   "wikidata": "Q59306386",
+   "born": "2001-09-05",
+   "birthplace": "Ealing, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "father": [
+    "Yomi"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "England national under-16 association football team (2016–2017)",
+    "England national under-17 association football team (2017–2018)",
+    "Arsenal F.C. (2018–)",
+    "England national under-18 association football team (2018–2018)",
+    "England national under-19 association football team (2018–2019)",
+    "England national under-21 association football team (2020–2020)",
+    "England men's national association football team (2020–)"
+   ]
+  },
+  "ws_129": {
+   "name": "Phil Foden",
+   "wikidata": "Q30729096",
+   "born": "2000-05-28",
+   "birthplace": "Stockport, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-16 association football team (2015–2016)",
+    "Manchester City F.C. (2016–)",
+    "England national under-17 association football team (2016–2017)",
+    "England national under-18 association football team (2017–2017)",
+    "England national under-19 association football team (2018–2018)",
+    "England national under-21 association football team (2018–2019)",
+    "England men's national association football team (2020–)"
+   ],
+   "awards": [
+    "BBC Young Sports Personality of the Year",
+    "Alan Hardaker Trophy",
+    "Premier League Young Player of the Season",
+    "PFA Young Player of the Year",
+    "FIFA Ballon d'Or"
+   ]
+  },
+  "ws_130": {
+   "name": "Raphinha",
+   "wikidata": "Q28861547",
+   "born": "1996-12-14",
+   "birthplace": "Porto Alegre, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "nicknames": [
+    "Raphinha"
+   ],
+   "teams": [
+    "Avaí Futebol Clube (2015–2015)",
+    "Vitória S.C. (2016–2018)",
+    "Vitória S.C. B (2016–2016)",
+    "Sporting CP (2018–2019)",
+    "Stade Rennais F.C. (2019–2020)",
+    "Leeds United F.C. (2020–2022)",
+    "Brazil men's national football team (2021–)",
+    "FC Barcelona (2022–)"
+   ]
+  },
+  "ws_131": {
+   "name": "Rodrygo",
+   "wikidata": "Q42728914",
+   "born": "2001-01-09",
+   "birthplace": "Osasco, Brazil",
+   "citizenship": [
+    "Brazil",
+    "Spain"
+   ],
+   "father": [
+    "Eric"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "Santos F.C. (2017–2019)",
+    "Real Madrid Club de Fútbol (2019–)",
+    "Brazil men's national football team (2019–)"
+   ]
+  },
+  "ws_132": {
+   "name": "Khvicha Kvaratskhelia",
+   "wikidata": "Q61780902",
+   "born": "2001-02-12",
+   "birthplace": "Tbilisi, Georgia",
+   "citizenship": [
+    "Georgia"
+   ],
+   "father": [
+    "Badri Kvaratskhelia"
+   ],
+   "siblings": [
+    "Tornike Kvaratskhelia"
+   ],
+   "teams": [
+    "FC Dinamo Tbilisi (2017–2018)",
+    "FC Rustavi (2018–2019)",
+    "FC Lokomotiv Moscow (2019–2019)",
+    "Rubin Kazan (2019–2022)",
+    "Georgia men's national football team (2019–)",
+    "FC Dinamo Batumi (2022–2022)",
+    "SSC Napoli (2022–2025)",
+    "Paris Saint-Germain FC (2025–)"
+   ]
+  },
+  "ws_133": {
+   "name": "Rafael Leão",
+   "wikidata": "Q30055335",
+   "born": "1999-06-10",
+   "birthplace": "Almada, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-16 football team (2014–2016)",
+    "Portugal national under-17 football team (2015–2016)",
+    "Portugal national under-19 football team (2016–2017)",
+    "Sporting CP (2017–2018)",
+    "Portugal national under-20 football team (2017–2019)",
+    "Portugal national under-21 football team (2017–2021)",
+    "Lille OSC (2018–2019)",
+    "AC Milan (2019–2026)",
+    "Portugal men's national football team (2021–)",
+    "Galatasaray S.K. (2026–)"
+   ]
+  },
+  "ws_134": {
+   "name": "Luis Díaz",
+   "wikidata": "Q1642173"
+  },
+  "ws_135": {
+   "name": "Nico Williams",
+   "wikidata": "Q104414736",
+   "born": "2002-07-12",
+   "birthplace": "Pamplona, Spain",
+   "citizenship": [
+    "Spain",
+    "Ghana"
+   ],
+   "mother": [
+    "Maria"
+   ],
+   "parentsFrom": "wikipedia",
+   "siblings": [
+    "Iñaki Williams"
+   ],
+   "teams": [
+    "Club Deportivo Pamplona (2010–2012)",
+    "Club Atlético Osasuna (2012–2013)",
+    "Athletic Club (2013–2019)",
+    "CD Baskonia (2019–2020)",
+    "Athletic Bilbao B (2020–2021)",
+    "Spain national under-18 football team (2020–2020)",
+    "Athletic Club (2021–)",
+    "Spain national under-21 association football team (2021–2022)",
+    "Spain men's national football team (2022–)"
+   ]
+  },
+  "ws_136": {
+   "name": "Ousmane Dembélé",
+   "wikidata": "Q20851003",
+   "born": "1997-05-15",
+   "birthplace": "Vernon, France",
+   "citizenship": [
+    "France"
+   ],
+   "teams": [
+    "Évreux FC 27 (2009–2010)",
+    "Stade Rennais F.C. (2010–2014)",
+    "France national under-17 association football team (2013–2014)",
+    "France national under-18 association football team (2014–2015)",
+    "Stade Rennais F.C. (2014–2015)",
+    "Stade Rennais F.C. (2015–2016)",
+    "France national under-19 association football team (2015–2015)",
+    "France national under-21 association football team (2016–2016)",
+    "Borussia Dortmund (2016–2017)",
+    "France men's national association football team (2016–)",
+    "FC Barcelona (2017–2023)",
+    "Paris Saint-Germain FC (2023–)"
+   ],
+   "awards": [
+    "Ballon d'Or (2025)",
+    "Knight of the Legion of Honour (2018)"
+   ]
+  },
+  "ws_137": {
+   "name": "Son Heung-min",
+   "wikidata": "Q439722",
+   "born": "1992-07-08",
+   "birthplace": "Chuncheon, South Korea",
+   "citizenship": [
+    "South Korea"
+   ],
+   "father": [
+    "Son Woong-jung"
+   ],
+   "siblings": [
+    "Son Heung-yun"
+   ],
+   "teams": [
+    "South Korea national under-17 football team (2008–2009)",
+    "Hamburger SV (2010–2013)",
+    "South Korea men's national football team (2010–)",
+    "Bayer 04 Leverkusen (2013–2015)",
+    "Tottenham Hotspur F.C. (2015–2025)",
+    "Los Angeles FC (2025–)"
+   ]
+  },
+  "ws_138": {
+   "name": "Leroy Sané",
+   "wikidata": "Q16499882",
+   "born": "1996-01-11",
+   "birthplace": "Essen, Germany",
+   "citizenship": [
+    "Germany",
+    "Senegal"
+   ],
+   "father": [
+    "Souleyman Sané"
+   ],
+   "mother": [
+    "Regina Weber"
+   ],
+   "siblings": [
+    "Kim Sané",
+    "Sidi Sané"
+   ],
+   "teams": [
+    "Germany national under-19 football team (2014–2015)",
+    "Schalke 04 (2014–2016)",
+    "Germany men's national association football team (2015–)",
+    "Germany national under-21 football team (2015–2016)",
+    "Manchester City F.C. (2016–2020)",
+    "FC Bayern Munich (2020–2025)",
+    "Galatasaray S.K. (2025–)"
+   ]
+  },
+  "ws_139": {
+   "name": "Michael Olise",
+   "wikidata": "Q62050484",
+   "born": "2001-12-12",
+   "birthplace": "United Kingdom",
+   "citizenship": [
+    "France"
+   ],
+   "father": [
+    "Vincent Olise"
+   ],
+   "mother": [
+    "Mina Olise"
+   ],
+   "siblings": [
+    "Richard Olise"
+   ],
+   "nicknames": [
+    "L'Artiste",
+    "The Artist"
+   ],
+   "teams": [
+    "France national under-18 association football team (2019–2019)",
+    "Reading F.C. (2020–2021)",
+    "Crystal Palace F.C. (2021–2024)",
+    "France national under-21 association football team (2022–2023)",
+    "FC Bayern Munich (2024–)",
+    "France Olympic football team (2024–2024)",
+    "France men's national association football team (2024–)"
+   ],
+   "awards": [
+    "Knight of the National Order of Merit (2024)"
+   ]
+  },
+  "ws_140": {
+   "name": "Bradley Barcola",
+   "wikidata": "Q99670930",
+   "born": "2002-09-02",
+   "birthplace": "Villeurbanne, France",
+   "citizenship": [
+    "France",
+    "Togo"
+   ],
+   "siblings": [
+    "Malcolm Barcola"
+   ],
+   "teams": [
+    "Olympique Lyonnais Reserves and Academy (2020–2023)",
+    "Olympique Lyonnais (2021–2023)",
+    "France national under-20 association football team (2022–2022)",
+    "Paris Saint-Germain FC (2023–2026)",
+    "France national under-21 association football team (2023–2024)",
+    "France national under-23 football team (2024–2024)",
+    "France men's national association football team (2024–)",
+    "Liverpool F.C. (2026–)"
+   ]
+  },
+  "ws_141": {
+   "name": "Gabriel Martinelli",
+   "wikidata": "Q61460651",
+   "born": "2001-06-18",
+   "birthplace": "Guarulhos, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "teams": [
+    "Ituano Futebol Clube (2018–2019)",
+    "Arsenal F.C. (2019–2026)",
+    "Brazil national under-23 football team (2019–2020)",
+    "Brazil men's national football team (2022–)",
+    "Al Hilal SFC (2026–)"
+   ]
+  },
+  "ws_142": {
+   "name": "Leandro Trossard",
+   "wikidata": "Q6509762",
+   "born": "1994-12-04",
+   "birthplace": "Maasmechelen, Belgium",
+   "citizenship": [
+    "Belgium"
+   ],
+   "teams": [
+    "Belgium national under-17 association football team (2010–2011)",
+    "K.R.C. Genk (2011–2019)",
+    "Belgium national under-19 football team (2012–2013)",
+    "Lommel SK (2013–2013)",
+    "K.V.C. Westerlo (2013–2014)",
+    "Lommel SK (2014–2015)",
+    "Oud-Heverlee Leuven (2015–2016)",
+    "Belgium national under-21 football team (2016–)",
+    "Brighton & Hove Albion F.C. (2019–2023)",
+    "Belgium men's national football team (2020–)",
+    "Arsenal F.C. (2023–2026)",
+    "Beşiktaş J.K. (2026–)"
+   ]
+  },
+  "ws_143": {
+   "name": "Jérémy Doku",
+   "wikidata": "Q59209505",
+   "born": "2002-05-27",
+   "birthplace": "Borgerhout, Belgium",
+   "citizenship": [
+    "Belgium"
+   ],
+   "spouse": [
+    "Shireen Doku"
+   ],
+   "teams": [
+    "Belgium national under-15 association football team (2017–2017)",
+    "Belgium national under-16 association football team (2017–2018)",
+    "Belgium national under-17 association football team (2018–2019)",
+    "R.S.C. Anderlecht (2019–2020)",
+    "Belgium national under-21 football team (2019–2022)",
+    "Belgium men's national football team (2020–)",
+    "Stade Rennais F.C. (2020–2023)",
+    "Manchester City F.C. (2023–)"
+   ]
+  },
+  "ws_144": {
+   "name": "Savinho",
+   "wikidata": "Q99485542",
+   "born": "2004-04-10",
+   "birthplace": "São Mateus, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "teams": [
+    "Clube Atlético Mineiro (2020–2022)",
+    "ES Troyes AC (2022–2024)",
+    "PSV Eindhoven (2022–2023)",
+    "Jong PSV (2022–2023)",
+    "Girona FC (2023–2024)",
+    "Brazil men's national football team (2024–)",
+    "Manchester City F.C. (2024–2026)",
+    "Tottenham Hotspur F.C. (2026–)"
+   ]
+  },
+  "ws_145": {
+   "name": "Jack Grealish",
+   "wikidata": "Q16056053",
+   "born": "1995-09-10",
+   "birthplace": "Birmingham, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "Republic of Ireland national under-17 football team (2011–2012)",
+    "Aston Villa F.C. (2012–2021)",
+    "Republic of Ireland national under-18 football team (2012–2013)",
+    "Notts County F.C. (2013–2014)",
+    "Republic of Ireland national under-21 football team (2013–2014)",
+    "England national under-21 association football team (2016–2017)",
+    "England men's national association football team (2020–)",
+    "Manchester City F.C. (2021–)",
+    "Everton F.C. (2025–2026)",
+    "Everton F.C. (2026–)"
+   ]
+  },
+  "ws_146": {
+   "name": "Cody Gakpo",
+   "wikidata": "Q28801927",
+   "born": "1999-05-07",
+   "birthplace": "Eindhoven, Netherlands",
+   "citizenship": [
+    "Kingdom of the Netherlands"
+   ],
+   "teams": [
+    "Jong PSV (2016–2019)",
+    "PSV Eindhoven (2018–2023)",
+    "Netherlands national under-21 football team (2019–2021)",
+    "Netherlands national association football team (2021–)",
+    "Liverpool F.C. (2023–)"
+   ]
+  },
+  "ws_147": {
+   "name": "Christian Pulisic",
+   "wikidata": "Q22279773",
+   "born": "1998-09-18",
+   "birthplace": "Hershey, United States",
+   "citizenship": [
+    "United States",
+    "Croatia"
+   ],
+   "father": [
+    "Mark Pulisic"
+   ],
+   "teams": [
+    "United States men's national under-17 association football team (2013–2015)",
+    "United States men's national soccer team (2016–)",
+    "Borussia Dortmund (2016–2019)",
+    "Chelsea F.C. (2019–2023)",
+    "Borussia Dortmund (2019–2019)",
+    "AC Milan (2023–)"
+   ]
+  },
+  "ws_148": {
+   "name": "Kingsley Coman",
+   "wikidata": "Q6413296",
+   "born": "1996-06-13",
+   "birthplace": "Paris, France",
+   "citizenship": [
+    "France"
+   ],
+   "teams": [
+    "France national under-16 association football team (2011–2012)",
+    "France national under-17 association football team (2012–2013)",
+    "Paris Saint-Germain FC (2013–2014)",
+    "France national under-18 association football team (2013–2014)",
+    "France national under-19 association football team (2013–2015)",
+    "Paris Saint-Germain FC Youth Academy (2013–2014)",
+    "Juventus FC (2014–2017)",
+    "France national under-21 association football team (2014–2015)",
+    "FC Bayern Munich (2015–2017)",
+    "France men's national association football team (2015–)",
+    "FC Bayern Munich (2017–2025)",
+    "Al-Nassr (2025–)"
+   ]
+  },
+  "ws_149": {
+   "name": "Serge Gnabry",
+   "wikidata": "Q59490",
+   "born": "1995-07-14",
+   "birthplace": "Stuttgart, Germany",
+   "citizenship": [
+    "Germany",
+    "Ivory Coast"
+   ],
+   "teams": [
+    "Germany national under-16 football team (2010–2011)",
+    "Germany national under-17 association football team (2011–2012)",
+    "Arsenal F.C. (2012–2016)",
+    "Germany national under-18 football team (2012–2012)",
+    "Germany national under-19 football team (2013–2015)",
+    "West Bromwich Albion F.C. (2015–2016)",
+    "Germany national under-21 football team (2015–2017)",
+    "SV Werder Bremen (2016–2017)",
+    "Germany men's national association football team (2016–)",
+    "TSG 1899 Hoffenheim (2017–2018)",
+    "FC Bayern Munich (2017–)"
+   ]
+  },
+  "ws_150": {
+   "name": "Kenan Yıldız",
+   "wikidata": "Q113184832",
+   "born": "2005-05-04",
+   "birthplace": "Regensburg, Germany",
+   "citizenship": [
+    "Turkey"
+   ],
+   "father": [
+    "Engin Yıldız"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Beate Hackl"
+   ],
+   "teams": [
+    "Juventus F.C. Next Gen (2022–2023)",
+    "Turkey national under-21 football team (2022–2026)",
+    "Juventus FC (2023–)",
+    "Turkey men's national football team (2023–)"
+   ]
+  },
+  "ws_151": {
+   "name": "Kerem Aktürkoğlu",
+   "wikidata": "Q97725322",
+   "born": "1998-10-21",
+   "birthplace": "İzmit, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "İstanbul Başakşehir F.K. (2015–2018)",
+    "Turkey national under-18 football team (2015–2015)",
+    "Bodrum FK (2016–2017)",
+    "Turkey national under-19 football team (2017–2017)",
+    "Karacabey Belediyespor (2018–2019)",
+    "24 Erzincanspor (2019–2020)",
+    "Galatasaray S.K. (2020–2024)",
+    "Turkey men's national football team (2021–)",
+    "S.L. Benfica (2024–2025)",
+    "Fenerbahçe Istanbul (2025–)"
+   ]
+  },
+  "ws_152": {
+   "name": "Barış Alper Yılmaz",
+   "wikidata": "Q107352615",
+   "born": "2000-05-23",
+   "birthplace": "İkizdere, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "Ankara Demirspor (2017–2020)",
+    "Ankara Keçiörengücü S.K. (2020–2021)",
+    "Galatasaray S.K. (2021–)"
+   ]
+  },
+  "ws_153": {
+   "name": "İrfan Can Kahveci",
+   "wikidata": "Q17708749",
+   "born": "1995-07-15",
+   "birthplace": "Bayat, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "spouse": [
+    "Gözde Kahveci"
+   ],
+   "teams": [
+    "Turkey national under-17 football team (2012–2012)",
+    "Gençlerbirliği S.K. (2012–2017)",
+    "Gençlerbirliği S.K. (2013–2017)",
+    "Hacettepe S.K. (2013–2014)",
+    "Turkey national under-18 football team (2013–2013)",
+    "Turkey national under-20 football team (2014–2014)",
+    "Turkey national under-21 football team (2014–)",
+    "Turkey national under-21 football team (2015–)",
+    "İstanbul Başakşehir F.K. (2017–2021)",
+    "Fenerbahçe Istanbul (2021–)",
+    "Kasımpaşa S.K. (2026–2026)"
+   ]
+  },
+  "ws_154": {
+   "name": "Yunus Akgün",
+   "wikidata": "Q56043430",
+   "born": "2000-07-07",
+   "birthplace": "Küçükçekmece, Turkey",
+   "citizenship": [
+    "Turkey"
+   ],
+   "teams": [
+    "Galatasaray S.K. (2008–)",
+    "Adana Demirspor (2020–2022)",
+    "Leicester City F.C. (2023–2024)"
+   ]
+  },
+  "ws_155": {
+   "name": "Anthony Gordon",
+   "wikidata": "Q15948745"
+  },
+  "ws_156": {
+   "name": "Jarrod Bowen",
+   "wikidata": "Q26704890",
+   "born": "1996-12-20",
+   "birthplace": "Leominster, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "father": [
+    "Sam"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "Hereford United F.C. (2014–2014)",
+    "Hull City A.F.C. (2014–2020)",
+    "West Ham United F.C. (2020–)",
+    "England men's national association football team (2022–)"
+   ]
+  },
+  "ws_157": {
+   "name": "Kaoru Mitoma",
+   "wikidata": "Q44395063",
+   "born": "1997-05-20",
+   "birthplace": "Kawasaki, Japan",
+   "citizenship": [
+    "Japan"
+   ],
+   "siblings": [
+    "Kousei Yuki"
+   ],
+   "spouse": [
+    "Kuria Kenmochi"
+   ],
+   "teams": [
+    "University of Tsukuba Football Club (2016–2019)",
+    "Kawasaki Frontale (2020–2021)",
+    "Brighton & Hove Albion F.C. (2021–)",
+    "Royale Union Saint-Gilloise (2021–2022)",
+    "Japan men's national football team"
+   ]
+  },
+  "ws_158": {
+   "name": "Pedro Neto",
+   "wikidata": "Q30036972",
+   "born": "2000-03-09",
+   "birthplace": "Viana do Castelo, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "teams": [
+    "Portugal national under-17 football team (2016–2017)",
+    "S.C. Braga (2017–2019)",
+    "SS Lazio (2017–2019)",
+    "Portugal national under-18 football team (2017–2018)",
+    "Portugal national under-19 football team (2017–2019)",
+    "Portugal national under-20 football team (2017–2019)",
+    "Wolverhampton Wanderers F.C. (2019–2024)",
+    "Portugal national under-21 football team (2019–2023)",
+    "Portugal men's national football team (2020–)",
+    "Chelsea F.C. (2024–)"
+   ]
+  },
+  "ws_159": {
+   "name": "Alejandro Garnacho",
+   "wikidata": "Q111366053",
+   "born": "2004-07-01",
+   "birthplace": "Arroyomolinos, Spain",
+   "citizenship": [
+    "Spain",
+    "Argentina"
+   ],
+   "father": [
+    "Alex Garnacho"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Patricia Ferreyra Fernández"
+   ],
+   "children": 1,
+   "teams": [
+    "Argentina national under-17 football team (2021–2021)",
+    "Manchester United F.C. (2022–2025)",
+    "Argentina national under-20 football team (2022–2022)",
+    "Argentina national football team (2023–)",
+    "Chelsea F.C. (2025–2026)",
+    "Aston Villa F.C. (2026–)"
+   ]
+  },
+  "ws_160": {
+   "name": "Marcus Rashford",
+   "wikidata": "Q22951255",
+   "born": "1997-10-31",
+   "birthplace": "Manchester, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "England national under-16 association football team (2012–2012)",
+    "England national under-18 association football team (2014–2014)",
+    "Manchester United F.C. (2015–)",
+    "England national under-20 association football team (2016–2016)",
+    "England national under-21 association football team (2016–2016)",
+    "England men's national association football team (2016–)",
+    "Aston Villa F.C. (2025–2025)",
+    "FC Barcelona (2025–2026)"
+   ],
+   "awards": [
+    "Fred and Anne Jarvis Award (2021)",
+    "Member of the Order of the British Empire (2020)",
+    "The Guardian Footballer of the Year (2020)",
+    "honorary doctorate"
+   ]
+  },
+  "ws_161": {
+   "name": "Takefusa Kubo",
+   "wikidata": "Q27067753",
+   "born": "2001-06-04",
+   "birthplace": "Kawasaki, Japan",
+   "citizenship": [
+    "Japan"
+   ],
+   "siblings": [
+    "Eiji Kubo"
+   ],
+   "spouse": [
+    "Haruka Fukuhara"
+   ],
+   "nicknames": [
+    "Japanese Messi",
+    "Messi Japonais"
+   ],
+   "teams": [
+    "FC Tokyo (2016–2019)",
+    "Yokohama F. Marinos (2018–2019)",
+    "Japan men's national football team (2019–)",
+    "RCD Mallorca (2019–2020)",
+    "Real Madrid Club de Fútbol (2019–2022)",
+    "Villarreal CF (2020–2021)",
+    "Getafe CF (2021–2021)",
+    "RCD Mallorca (2021–2022)",
+    "Real Sociedad (2022–)"
+   ]
+  },
+  "ws_162": {
+   "name": "Brahim Díaz",
+   "wikidata": "Q26973015",
+   "born": "1999-08-03",
+   "birthplace": "Málaga, Spain",
+   "citizenship": [
+    "Morocco",
+    "Spain"
+   ],
+   "teams": [
+    "Manchester City F.C. (2016–2019)",
+    "Spain national under-17 association football team (2016–2017)",
+    "Spain national under-19 football team (2016–2018)",
+    "Spain national under-21 association football team (2017–2021)",
+    "Real Madrid Club de Fútbol (2019–)",
+    "AC Milan (2020–2023)",
+    "Spain men's national football team (2021–2021)",
+    "Morocco men's national football team (2024–)"
+   ]
+  },
+  "ws_163": {
+   "name": "Kylian Mbappé",
+   "wikidata": "Q21621995",
+   "born": "1998-12-20",
+   "birthplace": "Paris, France",
+   "citizenship": [
+    "France",
+    "Cameroon"
+   ],
+   "father": [
+    "Wilfrid Mbappé"
+   ],
+   "mother": [
+    "Fayza Lamari"
+   ],
+   "siblings": [
+    "Ethan Mbappé"
+   ],
+   "teams": [
+    "France national under-17 association football team (2014–2014)",
+    "AS Monaco FC II (2015–2016)",
+    "AS Monaco FC (2015–2018)",
+    "France national under-19 association football team (2016–2016)",
+    "Paris Saint-Germain FC (2017–2018)",
+    "France men's national association football team (2017–)",
+    "Paris Saint-Germain FC (2018–2024)",
+    "Real Madrid Club de Fútbol (2024–)"
+   ],
+   "awards": [
+    "Knight of the Legion of Honour (2018)",
+    "Best Young Player Award (2018)",
+    "Golden Boy (2017)",
+    "Kopa Trophy",
+    "European Golden Shoe"
+   ]
+  },
+  "ws_164": {
+   "name": "Erling Haaland",
+   "wikidata": "Q28967995",
+   "born": "2000-07-21",
+   "birthplace": "Leeds, United Kingdom",
+   "citizenship": [
+    "Norway"
+   ],
+   "father": [
+    "Alf-Inge Haaland"
+   ],
+   "mother": [
+    "Gry Marita Braut"
+   ],
+   "parentsFrom": "wikipedia",
+   "children": 1,
+   "teams": [
+    "Bryne FK (2016–2017)",
+    "Molde FK (2017–2019)",
+    "Norway national under-21 association football team (2018–2018)",
+    "FC Red Bull Salzburg (2019–2020)",
+    "Norway national under-20 association football team (2019–2019)",
+    "Norway men's national association football team (2019–)",
+    "Borussia Dortmund (2020–2022)",
+    "Manchester City F.C. (2022–)"
+   ],
+   "awards": [
+    "Norwegian Sportsperson of the Year (2025)",
+    "FWA Footballer of the Year (2023)",
+    "BBC Sports Personality of the Year Award (2023)",
+    "Gullballen (2023)",
+    "Kniksen's Honorary Award (2020)",
+    "Golden Boy (2020)",
+    "Aftenposten Gold Medal (2020)",
+    "Norwegian Sportsperson of the Year (2020)",
+    "DFB-Pokal",
+    "FIFPRO",
+    "Golden Boy",
+    "Onze d'Or",
+    "European Golden Shoe"
+   ]
+  },
+  "ws_165": {
+   "name": "Harry Kane",
+   "wikidata": "Q969725",
+   "born": "1993-07-28",
+   "birthplace": "Walthamstow, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "Arsenal F.C. Under-21s and Academy (2002–2002)",
+    "Tottenham Hotspur F.C. Reserves and Academy (2004–2009)",
+    "Watford F.C. Under-23s (2004–2004)",
+    "Tottenham Hotspur F.C. (2009–2023)",
+    "England national under-17 association football team (2010–2010)",
+    "England national under-19 association football team (2010–2012)",
+    "Leyton Orient F.C. (2011–2011)",
+    "Millwall F.C. (2012–2012)",
+    "Norwich City F.C. (2012–2013)",
+    "Leicester City F.C. (2013–2013)",
+    "England national under-20 association football team (2013–2013)",
+    "England national under-21 association football team (2013–2015)",
+    "England men's national association football team (2015–)",
+    "FC Bayern Munich (2023–)"
+   ],
+   "awards": [
+    "Ballon d'Or (2026)",
+    "Member of the Order of the British Empire",
+    "Bota de Oro 2023-24",
+    "European Golden Shoe"
+   ]
+  },
+  "ws_166": {
+   "name": "Lautaro Martínez",
+   "wikidata": "Q21484126",
+   "born": "1997-08-22",
+   "birthplace": "Bahía Blanca, Argentina",
+   "citizenship": [
+    "Argentina"
+   ],
+   "teams": [
+    "Racing Club (2015–2018)",
+    "Argentina national under-20 football team (2016–2017)",
+    "Argentina national football team (2018–)",
+    "Inter Milan (2018–)"
+   ]
+  },
+  "ws_167": {
+   "name": "Robert Lewandowski",
+   "wikidata": "Q151269",
+   "born": "1988-08-21",
+   "birthplace": "Leszno, Poland",
+   "citizenship": [
+    "Poland"
+   ],
+   "mother": [
+    "Iwona"
+   ],
+   "parentsFrom": "wikipedia",
+   "spouse": [
+    "Anna Lewandowska"
+   ],
+   "teams": [
+    "Znicz Pruszków (2006–2008)",
+    "Lech Poznań (2008–2010)",
+    "Poland men's national football team (2008–)",
+    "Poland national under-21 football team (2008–2008)",
+    "Borussia Dortmund (2010–2014)",
+    "FC Bayern Munich (2014–2022)",
+    "FC Barcelona (2022–2026)",
+    "Chicago Fire FC (2026–)"
+   ],
+   "awards": [
+    "Polish Sportspersonality of the Year (2022)",
+    "Piłka nożna magazine plebiscite (2022)",
+    "Commander of the Order of Polonia Restituta (2021)",
+    "European Golden Shoe (2021)",
+    "Piłka nożna magazine plebiscite (2021)",
+    "German Footballer of the Year (2021)",
+    "German Footballer of the Year (2020)",
+    "UEFA Men's Player of the Year Award (2020)",
+    "Piłka nożna magazine plebiscite (2020)",
+    "Piłka nożna magazine plebiscite (2019)",
+    "Piłka nożna magazine plebiscite (2017)",
+    "Piłka nożna magazine plebiscite (2016)",
+    "Polish Sportspersonality of the Year (2015)",
+    "Piłka nożna magazine plebiscite (2015)"
+   ]
+  },
+  "ws_168": {
+   "name": "Lionel Messi",
+   "wikidata": "Q615",
+   "born": "1987-06-24",
+   "birthplace": "Rosario, Argentina",
+   "citizenship": [
+    "Argentina",
+    "Spain",
+    "Italy"
+   ],
+   "father": [
+    "Jorge Messi"
+   ],
+   "mother": [
+    "Celia Cuccittini"
+   ],
+   "siblings": [
+    "Lidia Vadim-Tudor"
+   ],
+   "spouse": [
+    "Antonela Roccuzzo"
+   ],
+   "children": 3,
+   "teams": [
+    "FC Barcelona C (2003–2004)",
+    "FC Barcelona Atlètic (2004–2005)",
+    "FC Barcelona (2004–2021)",
+    "Argentina national under-20 football team (2004–2005)",
+    "Argentina national football team (2005–2026)",
+    "Argentina national under-23 football team (2008–2008)",
+    "Paris Saint-Germain FC (2021–2023)",
+    "Inter Miami CF (2023–)"
+   ],
+   "awards": [
+    "Princess of Asturias Award for Sports (2026)",
+    "Honorary Doctorate of University of Buenos Aires (2026)",
+    "Presidential Medal of Freedom (2025)",
+    "IFFHS World's Best Player (2021)",
+    "IFFHS World's Best Playmaker (2021)",
+    "Laureus World Sports Award for Sportsman of the Year (2020)",
+    "Ballon d'Or Dream Team (2020)",
+    "diamond Konex award (2020)",
+    "UEFA Club Football Awards (2020)",
+    "Saint George's Cross (2019)",
+    "The Best FIFA Men's Player (2019)",
+    "UEFA Team of the Year (2017)",
+    "IFFHS World Team (2017)",
+    "La Liga Player of the Month (2016)"
+   ]
+  },
+  "ws_169": {
+   "name": "Cristiano Ronaldo",
+   "wikidata": "Q11571",
+   "born": "1985-02-05",
+   "birthplace": "Funchal, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "father": [
+    "José Dinis Aveiro"
+   ],
+   "mother": [
+    "Maria Dolores dos Santos Aveiro"
+   ],
+   "siblings": [
+    "Elma dos Santos Aveiro",
+    "Hugo Aveiro",
+    "Kátia Aveiro"
+   ],
+   "spouse": [
+    "Georgina Rodríguez"
+   ],
+   "children": 6,
+   "nicknames": [
+    "CR7",
+    "El Bicho",
+    "El Comandante"
+   ],
+   "teams": [
+    "CF Andorinha (1992–1995)",
+    "C.D. Nacional (1995–1997)",
+    "Sporting C.P. Youth and Academy (1997–2002)",
+    "Portugal national under-17 football team (2001–2002)",
+    "Portugal national under-15 football team (2001–2001)",
+    "Sporting CP (2002–2003)",
+    "Portugal national under-21 football team (2002–2003)",
+    "Manchester United F.C. (2003–2009)",
+    "Portugal men's national football team (2003–2026)",
+    "Portugal national under-20 football team (2003–2003)",
+    "Portugal Olympic football team (2004–2004)",
+    "Real Madrid Club de Fútbol (2009–2018)",
+    "Juventus FC (2018–2021)",
+    "Manchester United F.C. (2021–2022)",
+    "Al-Nassr (2023–)"
+   ],
+   "awards": [
+    "UEFA Men's Player of the Year Award (2017)",
+    "UEFA Men's Player of the Year Award (2016)",
+    "FIFA Ballon d'Or (2014)",
+    "Best International Athlete ESPY Award (2014)",
+    "Pichichi Trophy (2014)",
+    "UEFA Men's Player of the Year Award (2014)",
+    "FIFA Ballon d'Or (2013)",
+    "La Liga Player of the Month (2013)",
+    "UEFA Team of the Year (2012)",
+    "Pichichi Trophy (2011)",
+    "European Golden Shoe (2011)",
+    "Trofeo Alfredo Di Stéfano (2011)",
+    "UEFA Team of the Year (2011)",
+    "UEFA Team of the Year (2010)"
+   ]
+  },
+  "ws_170": {
+   "name": "Victor Osimhen",
+   "wikidata": "Q25253293",
+   "born": "1998-12-29",
+   "birthplace": "Lagos, Nigeria",
+   "citizenship": [
+    "Nigeria"
+   ],
+   "teams": [
+    "Nigeria men's national football team (2017–)",
+    "VfL Wolfsburg (2017–2019)",
+    "Royal Charleroi S.C. (2018–2019)",
+    "Lille OSC (2019–2020)",
+    "SSC Napoli (2020–2025)",
+    "Galatasaray S.K. (2024–2025)",
+    "Galatasaray S.K. (2025–)"
+   ],
+   "awards": [
+    "bronze medal (2025)",
+    "gold medal (2024)",
+    "gold medal (2024)",
+    "title of honor (2024)",
+    "silver medal (2023)",
+    "title of honor (2023)",
+    "title of honor (2023)",
+    "title of honor (2023)",
+    "African Footballer of the Year (2022)",
+    "gold medal (2022)",
+    "title of honor (2022)",
+    "title of honor (2022)",
+    "title of honor (2022)",
+    "title of honor (2022)"
+   ]
+  },
+  "ws_171": {
+   "name": "Viktor Gyökeres",
+   "wikidata": "Q47075606",
+   "born": "1998-06-04",
+   "birthplace": "Stockholm, Sweden",
+   "citizenship": [
+    "Sweden"
+   ],
+   "father": [
+    "Stefan Gyökeres"
+   ],
+   "parentsFrom": "wikipedia",
+   "teams": [
+    "IFK Aspudden-Tellus (2005–2014)",
+    "IF Brommapojkarna (2014–2015)",
+    "IF Brommapojkarna (2015–2017)",
+    "Sweden national under-19 football team (2015–2018)",
+    "Brighton & Hove Albion F.C. (2018–2021)",
+    "FC St. Pauli (2019–2020)",
+    "Sweden national under-21 football team (2019–2020)",
+    "Sweden men's national football team (2019–)",
+    "Swansea City A.F.C. (2020–2021)",
+    "Coventry City F.C. (2021–2021)",
+    "Coventry City F.C. (2021–2023)",
+    "Sporting CP (2023–2025)",
+    "Arsenal F.C. (2025–)"
+   ]
+  },
+  "ws_172": {
+   "name": "Alexander Isak",
+   "wikidata": "Q23759917",
+   "born": "1999-09-21",
+   "birthplace": "Stockholm, Sweden",
+   "citizenship": [
+    "Sweden"
+   ],
+   "teams": [
+    "AIK Fotboll (2016–2017)",
+    "Borussia Dortmund (2017–2019)",
+    "Sweden men's national football team (2017–)",
+    "Willem II (2019–2019)",
+    "Real Sociedad (2019–2022)",
+    "Newcastle United F.C. (2022–2025)",
+    "Liverpool F.C. (2025–)"
+   ],
+   "awards": [
+    "Årets nykomling (2016)"
+   ]
+  },
+  "ws_173": {
+   "name": "Julián Álvarez",
+   "wikidata": "Q59381180",
+   "born": "2000-01-31",
+   "birthplace": "Calchín, Argentina",
+   "citizenship": [
+    "Argentina",
+    "Italy"
+   ],
+   "teams": [
+    "Argentina national under-20 football team (2018–2019)",
+    "Club Atlético River Plate (2018–2022)",
+    "Argentina national under-23 football team (2019–2024)",
+    "Argentina national football team (2021–)",
+    "Manchester City F.C. (2022–2024)",
+    "Club Atlético River Plate (2022–2022)",
+    "Atlético Madrid (2024–)"
+   ]
+  },
+  "ws_174": {
+   "name": "Antoine Griezmann",
+   "wikidata": "Q455462",
+   "born": "1991-03-21",
+   "birthplace": "Mâcon, France",
+   "citizenship": [
+    "France"
+   ],
+   "father": [
+    "Alain Griezmann"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Isabelle Lopes"
+   ],
+   "spouse": [
+    "Erika Choperena"
+   ],
+   "children": 3,
+   "nicknames": [
+    "Grizou"
+   ],
+   "teams": [
+    "Real Sociedad (2009–2014)",
+    "France national under-19 association football team (2010–2010)",
+    "France national under-21 association football team (2010–2012)",
+    "France national under-20 association football team (2011–2011)",
+    "Atlético Madrid (2014–2019)",
+    "France men's national association football team (2014–2024)",
+    "FC Barcelona (2019–2022)",
+    "Atlético Madrid (2021–2022)",
+    "Atlético Madrid (2022–2026)",
+    "Orlando City SC (2026–)"
+   ],
+   "awards": [
+    "Knight of the Legion of Honour (2018)"
+   ]
+  },
+  "ws_175": {
+   "name": "Neymar",
+   "wikidata": "Q142794",
+   "born": "1992-02-05",
+   "birthplace": "Mogi das Cruzes, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "father": [
+    "Neymar Pai"
+   ],
+   "siblings": [
+    "Rafaella Santos"
+   ],
+   "spouse": [
+    "Bruna Biancardi"
+   ],
+   "children": 2,
+   "teams": [
+    "Associação Atlética Portuguesa (1999–2003)",
+    "Santos FC Reserves and Academy (2003–2009)",
+    "Santos F.C. (2009–2013)",
+    "Brazil national under-17 football team (2009–2009)",
+    "Brazil men's national football team (2010–2026)",
+    "Brazil national under-20 football team (2011–2011)",
+    "Brazil national under-23 football team (2012–2016)",
+    "FC Barcelona (2013–2017)",
+    "Paris Saint-Germain FC (2017–2023)",
+    "Al Hilal SFC (2023–2025)",
+    "Santos F.C. (2025–)"
+   ],
+   "awards": [
+    "Samba Gold (2014)",
+    "South American Footballer of the Year (2012)",
+    "South American Footballer of the Year (2011)"
+   ]
+  },
+  "ws_176": {
+   "name": "Karim Benzema",
+   "wikidata": "Q1912",
+   "born": "1987-12-19",
+   "birthplace": "Lyon, France",
+   "citizenship": [
+    "France"
+   ],
+   "father": [
+    "Hafid"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Wahida Djebbara"
+   ],
+   "nicknames": [
+    "KB9"
+   ],
+   "teams": [
+    "Olympique Lyonnais (2004–2009)",
+    "France national under-17 association football team (2004–2004)",
+    "France national under-18 association football team (2004–2005)",
+    "Olympique Lyonnais Reserves and Academy (2004–2006)",
+    "France national under-19 association football team (2005–2006)",
+    "France national under-21 association football team (2006–2006)",
+    "France men's national association football team (2007–2022)",
+    "Real Madrid Club de Fútbol (2009–2023)",
+    "Al Ittihad FC (2023–2026)",
+    "Al Hilal SFC (2026–2026)"
+   ],
+   "awards": [
+    "Ballon d'Or (2022)",
+    "French Player of the Year",
+    "Trophées UNFP du football",
+    "Bravo Award"
+   ]
+  },
+  "ws_177": {
+   "name": "Ollie Watkins",
+   "wikidata": "Q16911979",
+   "born": "1995-12-30",
+   "birthplace": "Torquay, United Kingdom",
+   "citizenship": [
+    "United Kingdom"
+   ],
+   "teams": [
+    "Exeter City F.C. (2014–2017)",
+    "Weston-super-Mare A.F.C. (2014–2015)",
+    "Brentford F.C. (2017–2020)",
+    "Aston Villa F.C. (2020–2026)",
+    "England men's national association football team (2021–)",
+    "Al Hilal SFC (2026–)"
+   ]
+  },
+  "ws_178": {
+   "name": "Marcus Thuram",
+   "wikidata": "Q19903718",
+   "born": "1997-08-06",
+   "birthplace": "Parma, Italy",
+   "citizenship": [
+    "France"
+   ],
+   "father": [
+    "Lilian Thuram"
+   ],
+   "siblings": [
+    "Khéphren Thuram"
+   ],
+   "teams": [
+    "France national under-17 association football team (2014–2014)",
+    "France national under-18 association football team (2014–2015)",
+    "FC Sochaux-Montbéliard (2015–2017)",
+    "France national under-19 association football team (2015–2016)",
+    "France national under-20 association football team (2016–2017)",
+    "En Avant de Guingamp (2017–2019)",
+    "France national under-21 association football team (2019–2019)",
+    "Borussia Mönchengladbach (2019–2023)",
+    "France men's national association football team (2020–)",
+    "Inter Milan (2023–)"
+   ]
+  },
+  "ws_179": {
+   "name": "Dušan Vlahović",
+   "wikidata": "Q23762815",
+   "born": "2000-01-28",
+   "birthplace": "Belgrade, Kingdom of Hungary",
+   "citizenship": [
+    "Serbia"
+   ],
+   "teams": [
+    "FK Partizan (2016–2018)",
+    "Serbia national under-19 football team (2016–2019)",
+    "ACF Fiorentina (2018–2022)",
+    "Serbia national under-21 football team (2019–2019)",
+    "Serbia men's national football team (2020–)",
+    "Juventus FC (2022–2026)",
+    "Beşiktaş J.K. (2026–)"
+   ]
+  },
+  "ws_180": {
+   "name": "Kai Havertz",
+   "wikidata": "Q27310755",
+   "born": "1999-06-11",
+   "birthplace": "Aachen, Germany",
+   "citizenship": [
+    "Germany"
+   ],
+   "father": [
+    "Ralf"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Anne"
+   ],
+   "teams": [
+    "Germany national under-16 football team (2014–2015)",
+    "Germany national under-17 association football team (2015–2016)",
+    "Bayer 04 Leverkusen (2016–2020)",
+    "Germany national under-19 football team (2017–2018)",
+    "Germany men's national association football team (2018–)",
+    "Chelsea F.C. (2020–2023)",
+    "Arsenal F.C. (2023–)"
+   ]
+  },
+  "ws_181": {
+   "name": "Omar Marmoush",
+   "wikidata": "Q28065104",
+   "born": "1999-02-07",
+   "birthplace": "Cairo, Egypt",
+   "citizenship": [
+    "Egypt",
+    "Canada"
+   ],
+   "teams": [
+    "Wadi Degla SC (2016–2017)",
+    "VfL Wolfsburg II (2017–2020)",
+    "Egypt national under-20 football team (2017–2017)",
+    "Egypt national under-23 football team (2019–2019)",
+    "VfL Wolfsburg (2020–2023)",
+    "FC St. Pauli (2021–2021)",
+    "VfB Stuttgart (2021–2022)",
+    "Egypt men's national football team (2021–)",
+    "Eintracht Frankfurt (2023–2025)",
+    "Manchester City F.C. (2025–)",
+    "Tottenham Hotspur F.C. (2026–)"
+   ]
+  },
+  "ws_182": {
+   "name": "Darwin Núñez",
+   "wikidata": "Q46372260",
+   "born": "1999-06-24",
+   "birthplace": "Artigas, Uruguay",
+   "citizenship": [
+    "Uruguay"
+   ],
+   "father": [
+    "Bibiano Núñez"
+   ],
+   "parentsFrom": "wikipedia",
+   "mother": [
+    "Silvia Ribeiro"
+   ],
+   "children": 3,
+   "teams": [
+    "Club Atlético Peñarol (2017–2019)",
+    "Uruguay national under-20 football team (2018–2019)",
+    "Unión Deportiva Almería (2019–2020)",
+    "Uruguay men's national football team (2019–)",
+    "S.L. Benfica (2020–2022)",
+    "Liverpool F.C. (2022–2025)",
+    "Al Hilal SFC (2025–)",
+    "Al-Diriyah Club (2026–)"
+   ]
+  },
+  "ws_183": {
+   "name": "Diogo Jota",
+   "wikidata": "Q19518278",
+   "born": "1996-12-04",
+   "birthplace": "Porto, Portugal",
+   "citizenship": [
+    "Portugal"
+   ],
+   "siblings": [
+    "André Silva"
+   ],
+   "children": 3,
+   "teams": [
+    "F.C. Paços de Ferreira (2014–2016)",
+    "Portugal national under-19 football team (2014–2015)",
+    "Portugal national under-21 football team (2015–2018)",
+    "Atlético Madrid (2016–2018)",
+    "Portugal Olympic football team (2016–2016)",
+    "FC Porto (2016–2017)",
+    "Wolverhampton Wanderers F.C. (2018–2020)",
+    "Portugal men's national football team (2019–2025)",
+    "Liverpool F.C. (2020–2025)"
+   ]
+  },
+  "ws_184": {
+   "name": "Christopher Nkunku",
+   "wikidata": "Q21693199",
+   "born": "1997-11-14",
+   "birthplace": "Lagny-sur-Marne, France",
+   "citizenship": [
+    "France"
+   ],
+   "teams": [
+    "France national under-16 association football team (2012–2012)",
+    "Paris Saint-Germain FC Youth Academy (2015–2016)",
+    "Paris Saint-Germain FC (2015–2019)",
+    "France national under-19 association football team (2016–2016)",
+    "France national under-20 association football team (2016–2017)",
+    "France national under-21 association football team (2018–2018)",
+    "RB Leipzig (2019–2023)",
+    "France men's national association football team (2022–)",
+    "Chelsea F.C. (2023–2025)",
+    "AC Milan (2025–)",
+    "RB Leipzig (2026–)"
+   ]
+  },
+  "ws_185": {
+   "name": "Nicolas Jackson",
+   "wikidata": "Q100144350",
+   "born": "2001-06-20",
+   "birthplace": "Senegal",
+   "citizenship": [
+    "Senegal"
+   ],
+   "teams": [
+    "Casa Sports (2018–2019)",
+    "Senegal national under-20 football team (2018–2018)",
+    "Villarreal CF B (2019–2022)",
+    "CD Mirandés (2020–2021)",
+    "Villarreal CF (2021–2023)",
+    "Senegal men's national association football team (2022–)",
+    "Chelsea F.C. (2023–2026)",
+    "FC Bayern Munich (2025–2026)",
+    "Aston Villa F.C. (2026–)"
+   ]
+  },
+  "ws_186": {
+   "name": "Benjamin Šeško",
+   "wikidata": "Q65950315",
+   "born": "2003-05-31",
+   "birthplace": "Radeče, Slovenia",
+   "citizenship": [
+    "Slovenia"
+   ],
+   "teams": [
+    "Slovenia national under-17 football team (2018–2019)",
+    "FC Liefering (2019–2021)",
+    "FC Red Bull Salzburg (2019–2023)",
+    "Slovenia national under-19 football team (2020–2020)",
+    "Slovenia men's national football team (2021–)",
+    "RB Leipzig (2023–2025)",
+    "Manchester United F.C. (2025–)"
+   ]
+  },
+  "ws_187": {
+   "name": "Loïs Openda",
+   "wikidata": "Q56183407",
+   "born": "2000-02-16",
+   "birthplace": "Liège, Belgium",
+   "citizenship": [
+    "Belgium",
+    "Democratic Republic of the Congo",
+    "Morocco"
+   ],
+   "teams": [
+    "Club Brugge K.V. (2018–2022)",
+    "Belgium national under-19 football team (2018–2019)",
+    "Belgium national under-21 football team (2019–2023)",
+    "SBV Vitesse (2020–2022)",
+    "R.C. Lens (2022–2023)",
+    "Belgium men's national football team (2022–)",
+    "RB Leipzig (2023–2026)",
+    "Juventus FC (2025–2026)",
+    "Juventus FC (2026–)",
+    "Olympique Lyonnais (2026–)"
+   ]
+  },
+  "ws_188": {
+   "name": "Victor Boniface",
+   "wikidata": "Q61968862",
+   "born": "2000-12-23",
+   "birthplace": "Akure, Nigeria",
+   "citizenship": [
+    "Nigeria"
+   ],
+   "teams": [
+    "FK Bodø/Glimt (2019–2022)",
+    "Royale Union Saint-Gilloise (2022–2023)",
+    "Bayer 04 Leverkusen (2023–)",
+    "Nigeria men's national football team (2023–)",
+    "SV Werder Bremen (2025–)"
+   ]
+  },
+  "ws_189": {
+   "name": "Serhou Guirassy",
+   "wikidata": "Q18637429",
+   "born": "1996-03-12",
+   "birthplace": "Arles, France",
+   "citizenship": [
+    "France",
+    "Guinea"
+   ],
+   "teams": [
+    "France national under-16 association football team (2012–2012)",
+    "Stade Lavallois (2013–2015)",
+    "France national under-19 association football team (2014–2015)",
+    "Lille OSC (2015–2016)",
+    "France national under-20 association football team (2015–2016)",
+    "AJ Auxerre (2016–2016)",
+    "1. FC Köln (2016–2019)",
+    "Amiens SC (2019–2020)",
+    "Stade Rennais F.C. (2020–2023)",
+    "VfB Stuttgart (2022–2023)",
+    "Guinea men's national football team (2022–)",
+    "VfB Stuttgart (2023–2024)",
+    "Borussia Dortmund (2024–)"
+   ],
+   "awards": [
+    "Spieler des Monats"
+   ]
+  },
+  "ws_190": {
+   "name": "Artem Dovbyk",
+   "wikidata": "Q20066885",
+   "born": "1997-06-21",
+   "birthplace": "Cherkasy, Ukraine",
+   "citizenship": [
+    "Ukraine"
+   ],
+   "teams": [
+    "FC Cherkashchyna (2014–2015)",
+    "FC Dnipro (2015–2018)",
+    "Ukraine national under-21 football team (2016–2018)",
+    "FC Bălți (2016–2016)",
+    "FC Midtjylland (2018–2020)",
+    "Sønderjyske Fodbold (2019–2020)",
+    "SC Dnipro-1 (2020–2023)",
+    "Ukraine men's national football team (2021–)",
+    "Girona FC (2023–2024)",
+    "AS Roma (2024–)",
+    "Bologna F.C. 1909 (2026–)"
+   ]
+  },
+  "ws_191": {
+   "name": "Álvaro Morata",
+   "wikidata": "Q48770",
+   "born": "1992-10-23",
+   "birthplace": "Madrid, Spain",
+   "citizenship": [
+    "Spain"
+   ],
+   "teams": [
+    "Spain national under-17 association football team (2009–2009)",
+    "Real Madrid Club de Fútbol (2010–2014)",
+    "Real Madrid Castilla (2010–2013)",
+    "Spain national under-18 football team (2010–2010)",
+    "Spain national under-19 football team (2010–2012)",
+    "Spain national under-21 association football team (2013–2014)",
+    "Juventus FC (2014–2016)",
+    "Spain men's national football team (2014–2025)",
+    "Real Madrid Club de Fútbol (2016–2017)",
+    "Chelsea F.C. (2017–2019)",
+    "Atlético Madrid (2019–2020)",
+    "Juventus FC (2020–2022)",
+    "Atlético Madrid (2020–2024)",
+    "AC Milan (2024–2026)",
+    "Galatasaray S.K. (2025–2025)",
+    "Como 1907 (2025–2026)",
+    "Como 1907 (2026–)",
+    "CD Leganés (2026–)"
+   ]
+  },
+  "ws_192": {
+   "name": "Mauro Icardi",
+   "wikidata": "Q136986",
+   "born": "1993-02-19",
+   "birthplace": "Rosario, Argentina",
+   "citizenship": [
+    "Argentina",
+    "Italy"
+   ],
+   "spouse": [
+    "Wanda Nara"
+   ],
+   "children": 2,
+   "teams": [
+    "U.C. Sampdoria (2012–2013)",
+    "Argentina national under-20 football team (2012–2013)",
+    "Argentina national football team (2013–2018)",
+    "Inter Milan (2013–2020)",
+    "Paris Saint-Germain FC (2019–2020)",
+    "Paris Saint-Germain FC (2020–2023)",
+    "Galatasaray S.K. (2022–2023)",
+    "Galatasaray S.K. (2023–2026)"
+   ]
+  },
+  "ws_193": {
+   "name": "Edin Džeko",
+   "wikidata": "Q153786",
+   "born": "1986-03-17",
+   "birthplace": "Sarajevo, Bosnia and Herzegovina",
+   "citizenship": [
+    "Bosnia and Herzegovina"
+   ],
+   "nicknames": [
+    "Bosanski Dijamant",
+    "Cigno di Sarajevo"
+   ],
+   "teams": [
+    "FK Željezničar Sarajevo (2003–2005)",
+    "Bosnia and Herzegovina national under-19 football team (2003–2004)",
+    "FK Teplice (2005–2007)",
+    "FK Ústí nad Labem (2005–2005)",
+    "Bosnia and Herzegovina national under-21 football team (2006–2006)",
+    "VfL Wolfsburg (2007–2011)",
+    "Bosnia and Herzegovina men's national football team (2007–2026)",
+    "Manchester City F.C. (2011–2016)",
+    "AS Roma (2015–2016)",
+    "AS Roma (2016–2021)",
+    "Inter Milan (2021–2023)",
+    "Fenerbahçe Istanbul (2023–2025)",
+    "ACF Fiorentina (2025–2026)",
+    "Schalke 04 (2026–)"
+   ],
+   "awards": [
+    "Sixth April Award of Sarajevo (2013)",
+    "Idol Nacije (2009)"
+   ]
+  },
+  "ws_194": {
+   "name": "Ciro Immobile",
+   "wikidata": "Q458101",
+   "born": "1990-02-20",
+   "birthplace": "Torre Annunziata, Italy",
+   "citizenship": [
+    "Italy"
+   ],
+   "teams": [
+    "Juventus FC (2009–2012)",
+    "Italy national under-20 football team (2009–2010)",
+    "Italy national under-21 football team (2009–2013)",
+    "Siena FC (2010–2011)",
+    "U.S. Grosseto 1912 (2011–2011)",
+    "Delfino Pescara 1936 (2011–2012)",
+    "Genoa CFC (2012–2013)",
+    "Torino FC (2013–2014)",
+    "Borussia Dortmund (2014–2015)",
+    "Italy men's national association football team (2014–2023)",
+    "Sevilla FC (2015–2016)",
+    "Torino FC (2016–2016)",
+    "SS Lazio (2016–2024)",
+    "Beşiktaş J.K. (2024–2025)",
+    "Bologna F.C. 1909 (2025–2026)",
+    "Paris FC (2026–2026)"
+   ],
+   "awards": [
+    "Knight of the Order of Merit of the Italian Republic (2021)",
+    "European Golden Shoe"
+   ]
+  },
+  "ws_195": {
+   "name": "Jonathan David",
+   "wikidata": "Q56085180",
+   "born": "2000-01-14",
+   "birthplace": "Brooklyn, United States",
+   "citizenship": [
+    "Canada",
+    "United States"
+   ],
+   "teams": [
+    "KAA Gent (2018–2020)",
+    "Canadian men's national soccer team (2018–)",
+    "Lille OSC (2020–2025)",
+    "Juventus FC (2025–)",
+    "Atlético Madrid (2026–)"
+   ]
+  },
+  "ws_196": {
+   "name": "Randal Kolo Muani",
+   "wikidata": "Q59655998",
+   "born": "1998-12-05",
+   "birthplace": "Bondy, France",
+   "citizenship": [
+    "France",
+    "Democratic Republic of the Congo"
+   ],
+   "teams": [
+    "FC Nantes (2018–2022)",
+    "US Boulogne (2019–2020)",
+    "Eintracht Frankfurt (2022–2023)",
+    "France men's national association football team (2022–2026)",
+    "Paris Saint-Germain FC (2023–2026)",
+    "Juventus FC (2025–2025)",
+    "Tottenham Hotspur F.C. (2025–2026)",
+    "Juventus FC (2026–)"
+   ]
+  },
+  "ws_197": {
+   "name": "Endrick",
+   "wikidata": "Q110644260",
+   "born": "2006-07-21",
+   "birthplace": "Taguatinga, Brazil",
+   "citizenship": [
+    "Brazil"
+   ],
+   "father": [
+    "Douglas de Sousa Silva Ramos"
+   ],
+   "parentsFrom": "wikipedia",
+   "spouse": [
+    "Gabriely Miranda"
+   ],
+   "teams": [
+    "Sociedade Esportiva Palmeiras (2022–2024)",
+    "Brazil national under-17 football team (2022–2022)",
+    "Brazil men's national football team (2023–)",
+    "Real Madrid Club de Fútbol (2024–)",
+    "Brazil national under-23 football team (2024–)",
+    "Olympique Lyonnais (2025–2026)"
+   ]
+  },
+  "ws_198": {
+   "name": "Rasmus Højlund",
+   "wikidata": "Q66467324",
+   "born": "2003-02-04",
+   "birthplace": "Copenhagen, Denmark",
+   "citizenship": [
+    "Kingdom of Denmark"
+   ],
+   "father": [
+    "Anders Højlund"
+   ],
+   "siblings": [
+    "Emil Højlund",
+    "Oscar Højlund"
+   ],
+   "teams": [
+    "F.C. Copenhagen (2020–2022)",
+    "SK Sturm Graz (2022–2022)",
+    "Atalanta BC (2022–2023)",
+    "Denmark men's national football team (2022–)",
+    "Manchester United F.C. (2023–2026)",
+    "SSC Napoli (2025–2026)",
+    "SSC Napoli (2026–)"
+   ]
+  },
+  "ws_199": {
+   "name": "Romelu Lukaku",
+   "wikidata": "Q313316",
+   "born": "1993-05-13",
+   "birthplace": "Antwerp, Belgium",
+   "citizenship": [
+    "Belgium"
+   ],
+   "father": [
+    "Roger Lukaku"
+   ],
+   "siblings": [
+    "Jordan Lukaku"
+   ],
+   "teams": [
+    "R.S.C. Anderlecht (2009–2011)",
+    "Belgium men's national football team (2010–2026)",
+    "Chelsea F.C. (2011–2014)",
+    "West Bromwich Albion F.C. (2012–2013)",
+    "Everton F.C. (2013–2014)",
+    "Everton F.C. (2014–2017)",
+    "Manchester United F.C. (2017–2019)",
+    "Inter Milan (2019–2021)",
+    "Chelsea F.C. (2021–2024)",
+    "Inter Milan (2022–2023)",
+    "AS Roma (2023–2024)",
+    "SSC Napoli (2024–2026)",
+    "Fenerbahçe Istanbul (2026–)"
+   ]
+  },
+  "ws_200": {
+   "name": "Semih Kılıçsoy",
+   "wikidata": "Q116920755",
+   "born": "2005-08-15",
+   "birthplace": "Gaziosmanpaşa, Turkey",
+   "citizenship": [
+    "Turkey"
+   ]
+  },
+  "ws_201": {
+   "name": "Aleksey Batrakov",
+   "wikidata": "Q125247410",
+   "born": "2005-06-09",
+   "birthplace": "Orekhovo-Zuyevo, Russia",
+   "citizenship": [
+    "Russia"
+   ],
+   "spouse": [
+    "Irina Podshibyakina"
+   ],
+   "teams": [
+    "FC Lokomotiv Moscow (2024–2026)",
+    "Russia men's national football team (2024–)",
+    "Galatasaray S.K. (2026–)"
+   ],
+   "_source": "https://en.wikipedia.org/wiki/Aleksey_Batrakov (Galatasaray transfer, 2026)"
+  }
+ }
+}

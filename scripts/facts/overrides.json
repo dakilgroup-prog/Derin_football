@@ -1,0 +1,7 @@
+{
+  "_note": "Corrections applied by fetch_player_facts.cjs where Wikidata is out of date. Each field replaces the fetched one. Give the source.",
+  "ws_201": {
+    "_source": "https://en.wikipedia.org/wiki/Aleksey_Batrakov (Galatasaray transfer, 2026)",
+    "teams": ["FC Lokomotiv Moscow (2024–2026)", "Russia men's national football team (2024–)", "Galatasaray S.K. (2026–)"]
+  }
+}
