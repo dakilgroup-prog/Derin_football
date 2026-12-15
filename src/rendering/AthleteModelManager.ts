@@ -104,6 +104,8 @@ const STANDING_CLIPS: ReadonlySet<AnimClipName> = new Set<AnimClipName>([
   'RefShowCard',
   'LinesmanFlagAcross',
 ]);
+/** Clips whose feet step: shown only while the player really moves over the ground. */
+const STEPPING_CLIPS: ReadonlySet<AnimClipName> = new Set<AnimClipName>(Object.keys(STRIDE_SPEED) as AnimClipName[]);
 
 export interface SpawnedAthlete {
   root: THREE.Group;
@@ -227,6 +229,35 @@ export class AthleteModelManager {
       samples.push({ t, pose: this.blendPoses(template.tracks, keys[k].pose, keys[k + 1].pose, w) });
     }
     return this.clipFromSamples(name, template, samples);
+  }
+
+  /**
+   * The keeper's set stance in the GLB holds both gloves up at chest height, pointing forward, all the time; it read
+   * as arms frozen in front of him. The arm and forearm rotations of the stance clips are blended part of the way
+   * toward the relaxed idle arms (every key, so the stance keeps its breathing and shuffle): gloves at waist height,
+   * a little in front. Runs before the get-ups are built, so they end in the same stance.
+   */
+  private softenKeeperStanceArms(): void {
+    const idle = this.animations.get('Idle');
+    if (!idle) return;
+    const idlePose = this.sampleClipPose(idle, 0);
+    const toward: Record<string, number> = { Arm: 0.5, ForeArm: 0.55 };
+    const q = new THREE.Quaternion();
+    const qi = new THREE.Quaternion();
+    for (const name of ['KeeperReady', 'KeeperShuffle']) {
+      const clip = this.animations.get(name);
+      if (!clip || clip.tracks.length !== idle.tracks.length) continue;
+      clip.tracks.forEach((tr, i) => {
+        if (tr.name !== idle.tracks[i].name || !(tr instanceof THREE.QuaternionKeyframeTrack)) return;
+        const m = /^mixamorig(?:Left|Right)(Arm|ForeArm)\.quaternion$/.exec(tr.name);
+        if (!m) return;
+        qi.fromArray(idlePose[i]);
+        const v = tr.values;
+        for (let k = 0; k < v.length; k += 4) {
+          q.fromArray(v, k).slerp(qi, toward[m[1]]).toArray(v, k);
+        }
+      });
+    }
   }
 
   /**
@@ -419,6 +450,7 @@ export class AthleteModelManager {
         // Built-in retargeted optical mocap clips active
       }
 
+      this.softenKeeperStanceArms();
       this.buildKeeperRecoveryClips();
       this.loaded = true;
     } catch (err) {
@@ -1493,6 +1525,9 @@ export class AthleteModelManager {
     let prevRootZ = NaN;
     let moveSpeed = 0;
     let autoClip: AnimClipName | null = null;
+    // how long a walk/run clip has been asked for while the player is not really moving (held by a collision,
+    // a jockey stance with no ground speed): he is shown standing instead of running on the spot
+    let stillTimer = 0;
 
     // Deterministic per-clip blend weights (avoids Three.js crossFadeTo _weightInterpolant bug that freezes players!)
     const allClipNames: AnimClipName[] = [
@@ -1706,9 +1741,17 @@ export class AthleteModelManager {
         // Moving in a standing pose (walking to a set-piece spot, pushed aside, a keeper stepping across): walk or
         // run instead of gliding. Hysteresis keeps it from flickering at the threshold.
         const oneShot = oneShotReturnTimer > 0;
-        if (!oneShot && STANDING_CLIPS.has(currentClip) && moveSpeed > (autoClip ? 0.35 : 0.7)) {
+        // Asked to walk or run but going nowhere: stand (after a moment, so a player setting off is not affected)
+        if (!oneShot && STEPPING_CLIPS.has(currentClip)) {
+          stillTimer = moveSpeed < (autoClip ? 0.6 : 0.3) ? stillTimer + dt : 0;
+        } else {
+          stillTimer = 0;
+        }
+        if (stillTimer > 0.3) {
+          autoClip = isGK && actions.KeeperReady ? 'KeeperReady' : 'Idle';
+        } else if (!oneShot && STANDING_CLIPS.has(currentClip) && moveSpeed > (autoClip ? 0.35 : 0.7)) {
           autoClip =
-            isGK && moveSpeed < 3.0 && actions.KeeperShuffle
+            isGK && currentClip === 'KeeperReady' && moveSpeed < 3.0 && actions.KeeperShuffle
               ? 'KeeperShuffle'
               : moveSpeed < 2.0
               ? 'Walk'

@@ -1,5 +1,12 @@
 import { CrowdChantSynth } from './CrowdChantSynth';
 import { RecordedChantPlayer } from './RecordedChantPlayer';
+import { assetUrl } from '../assetUrl';
+
+/** Steady stadium crowd recording (CC0, see public/assets/audio/ambience/CREDITS.md), looped under the songs. */
+const CROWD_BED_URL = assetUrl('/assets/audio/ambience/stadium_crowd_bed.mp3');
+/** Bed level at volume 1 when play is calm (-23 LUFS file: ~6 dB under a song), and the extra on a dangerous attack. */
+const BED_CALM = 0.24;
+const BED_DANGER = 0.14;
 
 export class MatchSoundEngine {
   private chants: CrowdChantSynth | null = null;
@@ -8,6 +15,9 @@ export class MatchSoundEngine {
   private ctx: AudioContext | null = null;
   private crowdGain: GainNode | null = null;
   private crowdFilter: BiquadFilterNode | null = null;
+  /** the looped crowd recording: the stadium never goes silent between songs */
+  private bedGain: GainNode | null = null;
+  private bedDanger = 0;
   private masterVolume = 0.65;
   private isCrowdRunning = false;
   /** training mode: no crowd at all (murmur, chants, recordings, reactions) */
@@ -22,6 +32,7 @@ export class MatchSoundEngine {
     this.crowdMuted = muted;
     const v = this.crowdVolume;
     if (this.crowdGain && this.ctx) this.crowdGain.gain.setTargetAtTime(0.08 * v, this.ctx.currentTime, 0.25);
+    this.setBedLevel(0.25);
     this.chants?.setVolume(v);
     this.songs?.setVolume(v);
   }
@@ -44,6 +55,7 @@ export class MatchSoundEngine {
     if (this.crowdGain && this.ctx) {
       this.crowdGain.gain.setTargetAtTime(0.08 * this.crowdVolume, this.ctx.currentTime, 0.2);
     }
+    this.setBedLevel(0.2);
     this.chants?.setVolume(this.crowdVolume);
     this.songs?.setVolume(this.crowdVolume);
   }
@@ -90,6 +102,36 @@ export class MatchSoundEngine {
     // Song-like chants, claps and drum on top of the murmur
     this.chants = new CrowdChantSynth(ctx, ctx.destination, this.crowdVolume);
     this.songs = new RecordedChantPlayer(ctx, ctx.destination, this.crowdVolume);
+    void this.startCrowdBed(ctx);
+  }
+
+  /** Loops the crowd recording from a random point, fading in; without it the synthesized murmur is all there is. */
+  private async startCrowdBed(ctx: AudioContext): Promise<void> {
+    try {
+      const res = await fetch(CROWD_BED_URL);
+      if (!res.ok) return;
+      const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      // a hair inside both ends: skips any MP3 encoder padding at the seam
+      src.loopStart = Math.min(0.05, buf.duration * 0.01);
+      src.loopEnd = Math.max(src.loopStart + 1, buf.duration - 0.05);
+      this.bedGain = ctx.createGain();
+      this.bedGain.gain.value = 0;
+      src.connect(this.bedGain);
+      this.bedGain.connect(ctx.destination);
+      src.start(ctx.currentTime, src.loopStart + Math.random() * (src.loopEnd - src.loopStart));
+      this.setBedLevel(1.2);
+    } catch (err) {
+      console.warn('Crowd ambience recording failed to load:', err);
+    }
+  }
+
+  private setBedLevel(timeConstant: number): void {
+    if (!this.bedGain || !this.ctx) return;
+    const level = (BED_CALM + this.bedDanger * BED_DANGER) * this.crowdVolume;
+    this.bedGain.gain.setTargetAtTime(level, this.ctx.currentTime, timeConstant);
   }
 
   public updateCrowdExcitement(dangerZeroToOne: number): void {
@@ -98,6 +140,8 @@ export class MatchSoundEngine {
     const targetFreq = 480 + dangerZeroToOne * 550;
     this.crowdGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.35);
     this.crowdFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.35);
+    this.bedDanger = Math.max(0, Math.min(1, dangerZeroToOne));
+    this.setBedLevel(0.6);
     if (this.songs?.ready) this.songs.update(dangerZeroToOne);
     else this.chants?.update(dangerZeroToOne);
   }

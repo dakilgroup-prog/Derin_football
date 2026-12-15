@@ -717,7 +717,7 @@ export class MatchEngine {
    * distance he must cover make it harder; his reflexes/diving/handling make it easier.
    */
   /** Save probability; `at` = where the shot will reach him (predicted), else the ball's position now. */
-  private computeSaveChance(gk: MatchPlayerEntity, speed: number, at?: { y: number; z: number }): number {
+  private computeSaveChance(gk: MatchPlayerEntity, speed: number, at?: { y: number; z: number; t?: number }): number {
     const a = gk.profile.attributes;
     if (this.penaltyShot && this.matchSecondsElapsed < this.penaltyShot.until) {
       return this.penaltyShot.keeperReadIt ? 0.36 + (a.diving - 75) * 0.004 : 0.04;
@@ -727,13 +727,19 @@ export class MatchEngine {
     const by = at ? at.y : ball.position.y;
     const gkSkill = (a.reflexes + a.diving + a.handling) / 3;
     const cornerness = Math.min(1, Math.abs(bz) / (GOAL_WIDTH / 2));
-    const lateral = Math.abs(bz - gk.position.z);
+    // how far to his side it passes, less the set step (2.6 m/s) he still has time for before he must go (~0.3 s)
+    const lateral = Math.max(0, Math.abs(bz - gk.position.z) - (at?.t ? Math.min(0.6, Math.max(0, at.t - 0.3) * 2.6 * 0.8) : 0));
     let p = 0.8 + (gkSkill - 75) * 0.006;
     p -= cornerness * cornerness * 0.32;
     p -= Math.max(0, speed - 17) * 0.018;
     if (by > 1.75) p -= 0.08;
     p -= Math.max(0, lateral - 0.6) * 0.06;
-    return Math.max(0.1, Math.min(0.93, p));
+    // Straight at him (within ~0.45 m of his body line, fading out by 0.9 m): only real pace can still beat his hands, and then it comes
+    // off him (blockOffKeeper) or loops in off his gloves; it never slips through his legs.
+    const bodyShot = Math.max(0, Math.min(1, (0.9 - lateral) / 0.45));
+    const bodyP = 0.97 - Math.max(0, speed - 24) * 0.012;
+    p += (Math.max(p, bodyP) - p) * bodyShot;
+    return Math.max(0.1, Math.min(bodyShot > 0.5 ? 0.97 : 0.93, p));
   }
 
   private isBallLockedByKeeper(): boolean {
@@ -1857,15 +1863,23 @@ export class MatchEngine {
    * or body, and goes in all the same (only if the new line really ends in the goal; otherwise it is left alone).
    * The goal stays the shooter's: the touch is not recorded.
    */
-  private squirmPastKeeper(gk: MatchPlayerEntity, ownGoalX: number): void {
+  private squirmPastKeeper(gk: MatchPlayerEntity, ownGoalX: number): boolean {
     const ball = this.ball;
     const v0 = ball.velocity.clone();
     const s0 = ball.spin.clone();
+    // at his body (not out at full stretch): it pops up off his gloves and loops over his shoulder in behind him
+    const lat = Math.abs(
+      (ball.position.x - gk.position.x) * -Math.cos(gk.facingYaw) +
+        (ball.position.z - gk.position.z) * Math.sin(gk.facingYaw)
+    );
+    const atBody = lat < 0.65;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const keep = 0.55 + Math.random() * 0.25;
+      const keep = atBody ? 0.18 + Math.random() * 0.1 : 0.55 + Math.random() * 0.25;
       ball.velocity.set(
         v0.x * keep,
-        v0.y * keep + (ball.position.y > 1.2 ? 0.6 : 0.2) * Math.random(),
+        atBody
+          ? Math.max(0, v0.y * keep) + 3.6 + Math.random() * 1.4
+          : v0.y * keep + (ball.position.y > 1.2 ? 0.6 : 0.2) * Math.random(),
         v0.z * keep + (Math.random() - 0.5) * 2.4
       );
       ball.spin.copy(s0).multiplyScalar(0.25);
@@ -1873,11 +1887,27 @@ export class MatchEngine {
       if (end && Math.abs(end.z) < GOAL_WIDTH / 2 - 0.15 && end.y < GOAL_HEIGHT - 0.12) {
         this.sound.playKick(0.32);
         this.sound.triggerCrowdReaction('gasp');
-        return;
+        return true;
       }
     }
     ball.velocity.copy(v0);
     ball.spin.copy(s0);
+    return false;
+  }
+
+  /** A shot that hits the keeper's body: it rebounds into play in front of him (a block, not a catch or a corner). */
+  private blockOffKeeper(gk: MatchPlayerEntity, attackDir: 1 | -1): void {
+    const ball = this.ball;
+    const pace = ball.velocity.length();
+    ball.velocity.set(
+      attackDir * (2.5 + Math.min(6, pace * 0.18) + Math.random() * 2.5),
+      0.6 + Math.random() * 2.4,
+      (Math.random() - 0.5) * 7
+    );
+    ball.spin.set(0, 0, 0);
+    this.sound.playKick(0.55);
+    gk.gkKickImmunity = Math.max(gk.gkKickImmunity, 0.5);
+    gk.actionCooldown = Math.max(gk.actionCooldown, 0.6);
   }
 
   private stepGoalkeeperAi(gk: MatchPlayerEntity, dt: number): void {
@@ -2152,7 +2182,8 @@ export class MatchEngine {
     // A shot (or loose ball) coming at goal: where will it cross the line the keeper stands on? Simulated with the
     // ball's real drag and curl, at his own depth (he may be off his line).
     const ballFree = ballHorizSpeed > 9 || nearestOppToBall > 1.2;
-    if (speedTowardGoal > 4.0 && distBallFromGoalX < 32 && ballFree && !gettingUp) {
+    // (also while he is getting up from the last save: a rebound shot at him is met, not watched)
+    if (speedTowardGoal > 4.0 && distBallFromGoalX < 32 && ballFree) {
       const goalPlaneX = ownGoalX + attackDir * 0.95;
       const gkDepth = (gk.position.x - ownGoalX) * attackDir;
       const savePlaneX =
@@ -2172,14 +2203,14 @@ export class MatchEngine {
         const rz = fx;
         const lat = (savePlaneX - gk.position.x) * rx + (predZ - gk.position.z) * rz;
 
-        if (gk.actionCooldown <= 0 && !isPerformingSaveClip) {
+        if (gk.actionCooldown <= 0 && (!isPerformingSaveClip || gettingUp)) {
           const choice = this.pickGoalkeeperSaveClip(predY, lat);
           const timing = GK_SAVE_REACH[choice.clip] ?? { peak: 0.4, reach: 0 };
           const peakS = timing.peak / GK_SAVE_CLIP_SPEED;
           // decide now whether this one is saved, so a beaten keeper still makes the dive and just misses
           let roll = this.gkShotRolls.get(gk.profile.id);
           if (!roll || this.matchSecondsElapsed > roll.until) {
-            const chance = this.computeSaveChance(gk, ball.velocity.length(), { y: predY, z: predZ });
+            const chance = this.computeSaveChance(gk, ball.velocity.length(), { y: predY, z: predZ, t: tHit });
             roll = { until: this.matchSecondsElapsed + tHit + 0.6, saved: Math.random() < chance, chance };
             this.gkShotRolls.set(gk.profile.id, roll);
           }
@@ -2283,7 +2314,8 @@ export class MatchEngine {
       (!isRealShot || (Math.abs(ball.position.x - gk.position.x) < 1.1 && this.ballMeetsKeeperBody(gk, 0.75, 0.5))) &&
       ball.position.y < highReach &&
       (gk.actionCooldown <= 0 || isPerformingSaveClip || looseRush) &&
-      !gettingUp;
+      // a loose ball is not gathered from the grass while he is still getting up; a shot at him is still stopped
+      (!gettingUp || isRealShot);
 
     if (canInterceptIncoming && isRealShot) {
       let roll = this.gkShotRolls.get(gk.profile.id);
@@ -2296,8 +2328,13 @@ export class MatchEngine {
         canInterceptIncoming = false;
         if (!roll.touched && this.ballMeetsKeeperBody(gk)) {
           roll.touched = true;
-          this.squirmPastKeeper(gk, ownGoalX);
-          gk.gkKickImmunity = Math.max(gk.gkKickImmunity, 0.7); // no gathering it on the line: it is in
+          if (this.squirmPastKeeper(gk, ownGoalX)) {
+            gk.gkKickImmunity = Math.max(gk.gkKickImmunity, 0.7); // no gathering it on the line: it is in
+          } else {
+            // no line from his hands into the goal: it is blocked after all
+            ball.recordTouch(gk.profile.id, gk.teamSide);
+            this.blockOffKeeper(gk, attackDir);
+          }
         }
       }
     }
@@ -2348,7 +2385,10 @@ export class MatchEngine {
       this.sound.triggerCrowdReaction('gasp');
       this.stadium.triggerCrowdEvent('NEAR_MISS', gk.teamSide);
 
-      if ((incomingSpeed > 14.0 || isStretchSave) && Math.random() > catchChance) {
+      if (!isStretchSave && !looseRush && dzAbs < 0.7 && incomingSpeed > 14.0 && Math.random() > catchChance + 0.15) {
+        // straight at him and too hot to hold: it comes off his chest or gloves back into play
+        this.blockOffKeeper(gk, attackDir);
+      } else if ((incomingSpeed > 14.0 || isStretchSave) && Math.random() > catchChance) {
         // Acrobatic fingertip parry: tip diving/high shots around the post or over the crossbar for a Corner Kick!
         const parrySign = Math.sign(ball.position.z - gk.position.z || ball.position.z || (Math.random() < 0.5 ? -1 : 1));
         const tipBehindEndline = isStretchSave || Math.random() < 0.68;
@@ -3283,9 +3323,16 @@ export class MatchEngine {
     return closerCount === 1;
   }
 
+  /** Standing still: a keeper takes his set stance only when the ball is in play near him, otherwise he stands relaxed. */
+  private restingStance(ent: MatchPlayerEntity, focus: THREE.Vector3): AnimClipName {
+    if (ent.slot.role !== 'GK') return 'Idle';
+    return Math.hypot(focus.x - ent.position.x, focus.z - ent.position.z) > 34 ? 'Idle' : 'KeeperReady';
+  }
+
   private integrateEntityMotion(ent: MatchPlayerEntity, dt: number, isGK = false): void {
-    // open play: nobody carries the ball in his arms (a throw-in cut short must not leave them up)
-    if (!isGK) ent.athlete.setCarryPose?.(false);
+    // open play: nobody carries the ball in his arms (a throw-in cut short must not leave them up; a keeper whose
+    // hold ended any other way than his own distribution, e.g. a whistle, must not keep them out in front)
+    if (!isGK || ent.gkPhase !== 'HOLDING_SAVE') ent.athlete.setCarryPose?.(false);
     const cur = ent.athlete.currentClip;
     const inGroundPlantAction =
       cur === 'Pass' || cur === 'CrossLofted' || cur === 'Shoot' || cur === 'Tackle';
@@ -3371,7 +3418,13 @@ export class MatchEngine {
       if (!isGK && sharpTurnDelta > 1.45 && speed > 3.8 && distToBall < 13.0) {
         ent.athlete.setClip('TurnPivot', 1.35, true);
       } else if (isGK) {
-        if (speed > 0.22) {
+        if (distToBall > 34 || this.celebrationTimer > 0) {
+          // play far away (or a goal being celebrated): he stands relaxed, the set stance is for when it matters
+          // (walking when he drifts across; faster moves are run by AthleteModelManager's locomotion)
+          if (speed > 2.0) ent.athlete.setClip('Jog', Math.max(0.84, speed / 3.3), false);
+          else if (speed > 0.4) ent.athlete.setClip('Walk', Math.max(0.82, speed / 1.32), false);
+          else ent.athlete.setClip('Idle', 1.0, false);
+        } else if (speed > 0.22) {
           ent.athlete.setClip('KeeperShuffle', Math.max(0.88, Math.min(1.6, speed / 2.2)), false);
         } else {
           ent.athlete.setClip('KeeperReady', distToBall < 26 ? 1.18 : 0.96, false);
@@ -4575,8 +4628,7 @@ export class MatchEngine {
           ent.athlete.root.position.copy(ent.position);
           ent.facingYaw = tgt.yaw;
           ent.athlete.root.rotation.y = ent.facingYaw;
-          const settledClip: AnimClipName =
-            tgt.clip || (ent.slot.role === 'GK' ? 'KeeperReady' : 'Idle');
+          const settledClip: AnimClipName = tgt.clip || this.restingStance(ent, sp.spot);
           const throwTaker = sp.kind === 'THROW_IN' && ent.profile.id === sp.takerId;
           if (throwTaker && !sp.throwTargetId) {
             // at the line: pick the teammate to throw to and turn to him
@@ -4605,7 +4657,7 @@ export class MatchEngine {
         ent.velocity.set(0, 0, 0);
         ent.facingYaw = Math.atan2(sp.spot.x - ent.position.x, sp.spot.z - ent.position.z);
         ent.athlete.root.rotation.y = ent.facingYaw;
-        ent.athlete.setClip(ent.slot.role === 'GK' ? 'KeeperReady' : 'Idle', 1.0, false);
+        ent.athlete.setClip(this.restingStance(ent, sp.spot), 1.0, false);
       }
       ent.athlete.update(dt, sp.spot);
     }
